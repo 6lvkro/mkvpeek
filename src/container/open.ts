@@ -50,7 +50,7 @@ export async function openWith(
   target: Target,
   options: Abortable = {},
 ): Promise<Container> {
-  const signal = givenSignal({ ...options }.signal);
+  const signal = givenSignal(options.signal);
   try {
     const leasing = leaseOf(target, platform.open);
     const lease = await untilAborted(leasing, signal).catch((error: unknown) => {
@@ -103,7 +103,7 @@ class LeasedContainer implements Container {
   }
 
   async attachments(options: Abortable = {}): Promise<Attachment[]> {
-    const callerSignal = givenSignal({ ...options }.signal);
+    const callerSignal = givenSignal(options.signal);
     const { signal, unlink } = linkedSignal(callerSignal, this.#closing.signal);
     try {
       stopIfAborted(signal);
@@ -123,8 +123,7 @@ class LeasedContainer implements Container {
 
   frames(tracks: readonly Track[], options: FrameOptions = {}): AsyncIterableIterator<Frame> {
     const openedTracks = openedTracksOf(this.#file, tracks);
-    const callerOptions = { ...options };
-    const settled = settledFrameOptions(callerOptions, this.#lease.source.trip);
+    const settled = settledFrameOptions(options, this.#lease.source.trip);
     return framesOf(this.#file, openedTracks, settled, this.#closing.signal);
   }
 

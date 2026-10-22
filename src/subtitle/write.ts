@@ -157,7 +157,7 @@ function piecesOf(
 }
 
 function settled(container: Container, options: SubtitleOptions): Draft[] {
-  const { formats, tracks = null } = { ...options };
+  const { formats, tracks = null } = options;
   const named = formatsNamed(formats ?? (tracks === null ? TEXT_FORMATS : FORMATS));
   const drafts = new Map<number, Draft>();
   for (const track of tracks ?? container.tracks) {

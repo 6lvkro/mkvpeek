@@ -116,7 +116,7 @@ export interface Abortable {
    * const patience = setTimeout(() => stop.abort(), 5_000);
    * await peekTracks(url, { signal: stop.signal }).finally(() => clearTimeout(patience));
    */
-  signal?: AbortSignal;
+  signal?: AbortSignal | null;
 }
 
 /**
