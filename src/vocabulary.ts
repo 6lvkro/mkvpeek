@@ -1,5 +1,5 @@
-export interface Track<T extends TrackType = TrackType> {
-  type: T;
+export interface Track {
+  type: TrackType;
   /**
    * The position in the track list.
    *
