@@ -79,9 +79,9 @@ export class StoneIndex {
 
 export async function heldOrRead(
   source: Source,
-  held: Window,
   at: number,
   length: number,
+  held: Window,
   signal: AbortSignal | undefined,
   pool?: WindowPool,
 ): Promise<Loaned> {

@@ -52,7 +52,7 @@ async function* batchesOf(
   let through: CuePosition | undefined;
   if (via !== "walk") {
     const watch = watching("index");
-    const groups = framesByIndex(file, claims, knobsForIndex, watch, strict);
+    const groups = framesByIndex(file, claims, knobsForIndex, strict, watch);
     for (
       let next = await nextGroup(groups, via, signal);
       next !== null;

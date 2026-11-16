@@ -33,8 +33,8 @@ export async function* framesByIndex(
   file: FrameFile,
   claims: ClaimsByNumber,
   knobs: IndexFetch,
-  watch: Watch,
   strict: boolean,
+  watch: Watch,
 ): AsyncGenerator<IndexedGroup> {
   try {
     const parts = [() => file.timeline(watch.signal), () => file.cues(watch.signal)] as const;
@@ -58,13 +58,13 @@ export async function* framesByIndex(
     const clusterStarts = clusterStartsOf(cues);
     const invariants = {
       sized: { source: file.source, fileSize: head.fileSize },
+      claims,
       clusterStarts,
       segmentEnd: file.segment.end,
-      knobs,
-      head,
-      strict,
       timeline,
-      claims,
+      knobs,
+      strict,
+      head,
     };
     const progressBytes = { headBytes, totalBytes };
     yield* byRound(invariants, rounds, progressBytes, watch);
@@ -88,13 +88,13 @@ interface PlannedCue {
 
 interface RoundInvariants {
   sized: SizedSource;
+  claims: ClaimsByNumber;
   clusterStarts: readonly number[];
   segmentEnd: number;
-  knobs: IndexFetch;
-  head: Window;
-  strict: boolean;
   timeline: Timeline;
-  claims: ClaimsByNumber;
+  knobs: IndexFetch;
+  strict: boolean;
+  head: Window;
 }
 
 interface TimedRun {
@@ -228,7 +228,7 @@ async function probeRound(
   { slice, spans }: PlannedRound,
   signal: AbortSignal,
 ): Promise<ProbedRound> {
-  const { sized, knobs, head, strict } = invariants;
+  const { sized, knobs, strict, head } = invariants;
   const bought = await fetchSpans(sized, spans, knobs.concurrency, signal);
   const blockWindows = new WindowIndex(bought, head);
   const timed = strict ? slice.map(() => undefined) : timedByCue(blockWindows, slice, invariants);

@@ -293,7 +293,7 @@ async function walkSpan(
   };
   const firstWidth = widthFor(span.at, CLUSTER_PROBE_BYTES);
   const fetchWindow = async (at: number, width: number) => {
-    const window = await heldOrRead(sized.source, head, at, width, signal, pool);
+    const window = await heldOrRead(sized.source, at, width, head, signal, pool);
     if (window.release !== undefined) ledger.add(window);
     return window;
   };

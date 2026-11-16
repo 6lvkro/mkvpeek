@@ -160,7 +160,7 @@ async function leased(
   };
   const opening = { ...source, size, read };
   try {
-    const opened = await openSegment(opening, link.signal, inflate);
+    const opened = await openSegment(opening, inflate, link.signal);
     const info = await readInfo(opened, link.signal);
     const held = { ...opened, source };
     return new LeasedContainer(lease, held, info, pending);

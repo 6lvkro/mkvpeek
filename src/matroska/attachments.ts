@@ -66,7 +66,7 @@ async function readAttachedFile(
       return held;
     }
     if (field.next - at > MAX_ATTACHED_FIELD_BYTES) return held;
-    const window = await heldOrRead(located.source, held, at, field.next - at, located.signal);
+    const window = await heldOrRead(located.source, at, field.next - at, held, located.signal);
     if (field.id === ID.attachment.FILE_NAME) {
       out.fileName = E.readUtf8(window, field);
     } else if (field.id === ID.attachment.FILE_MIME) {

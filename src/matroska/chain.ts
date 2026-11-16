@@ -64,7 +64,7 @@ export async function* hopTopLevel(
 ): AsyncGenerator<TopLevelHop> {
   let pos = from;
   while (pos < pass.segment.end) {
-    const window = await heldOrRead(pass.source, pass.head, pos, CLUSTER_PROBE_BYTES, pass.signal);
+    const window = await heldOrRead(pass.source, pos, CLUSTER_PROBE_BYTES, pass.head, pass.signal);
     const el = E.readElement(window, pos);
     if (typeof el === "string") throw new E.GrammarError();
     const isOpen = "open" in el;
@@ -111,7 +111,7 @@ export async function fetchAt(located: Located, id: number, at: number): Promise
   const header = E.readElement(probe, at);
   if (!readsAs(header, id)) return null;
   if (header.next - at > MAX_FETCHED_ELEMENT_BYTES) return null;
-  const window = await heldOrRead(located.source, probe, at, header.next - at, located.signal);
+  const window = await heldOrRead(located.source, at, header.next - at, probe, located.signal);
   return { window, element: header };
 }
 
@@ -119,7 +119,7 @@ export function probed(located: Located, at: number, limit: number, held: Window
   const need = E.headerNeed(at, limit);
   if (E.covers(held, at, need)) return Promise.resolve(held);
   const width = Math.min(ELEMENT_PROBE_BYTES, limit - at);
-  return heldOrRead(located.source, held, at, width, located.signal);
+  return heldOrRead(located.source, at, width, held, located.signal);
 }
 
 const ELEMENT_PROBE_BYTES = 4096;

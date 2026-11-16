@@ -37,10 +37,10 @@ import { ID } from "./ids.js";
 export interface OpenedSegment {
   source: Source;
   segment: Segment;
-  head: Window;
   /** Where each top-level element starts, as the head and its SeekHeads state. */
   offsets: Map<number, number>;
   openedTracks: OpenedTrack[];
+  head: Window;
 }
 
 export interface OpenedTrack {
@@ -54,8 +54,8 @@ export const msOfTicks = (ticks: number, nsPerTick: number): number =>
 
 export async function openSegment(
   source: Source,
-  signal: AbortSignal | undefined,
   inflate: Inflate,
+  signal: AbortSignal | undefined,
 ): Promise<OpenedSegment> {
   stopIfAborted(signal);
   const fileSize = await source.size(signal);
@@ -93,7 +93,7 @@ export async function openSegment(
     return { track, undo: undoFor(encodings, FRAMES_SCOPE, inflate) };
   };
   const openedTracks = await Promise.all(parsed.map(meant));
-  return { source, segment, head, offsets, openedTracks };
+  return { source, segment, offsets, openedTracks, head };
 }
 
 export function readInfo(
@@ -163,7 +163,7 @@ async function firstClusterTicksIn(located: Located): Promise<number | null> {
   }
   if (at === undefined) return null;
 
-  const window = await heldOrRead(located.source, held, at, CLUSTER_PROBE_BYTES, located.signal);
+  const window = await heldOrRead(located.source, at, CLUSTER_PROBE_BYTES, held, located.signal);
   const cluster = E.readElement(window, at);
   if (typeof cluster === "string") return null;
 
