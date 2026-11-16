@@ -57,8 +57,6 @@ export class GroupScan {
   }
 }
 
-export const BLOCK_PROBE_BYTES = 32;
-
 export const FRAME_IDS: ReadonlySet<number> = new Set([
   ID.cluster.SIMPLE_BLOCK,
   ID.cluster.BLOCK_GROUP,

@@ -6,7 +6,6 @@ import type { Range, SizedSource, WalkFetch } from "../io/source.js";
 import { heldOrRead, holds, type Loaned, type WindowPool, windowPool } from "../io/windows.js";
 import { RefusalError } from "../vocabulary.js";
 import {
-  BLOCK_PROBE_BYTES,
   type BlockFrame,
   type BlockRefusal,
   FRAME_IDS,
@@ -260,6 +259,8 @@ const CLUSTER_CHILD_IDS = new Set<number>([
 ]);
 
 const SEGMENT_CHILD_IDS = new Set<number>(Object.values(ID.segment));
+
+const BLOCK_PROBE_BYTES = 32;
 
 /** How many clusters per lane the walk may find ahead of the one it hands over next. */
 const CLUSTERS_AHEAD_PER_LANE = 4;
