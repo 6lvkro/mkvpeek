@@ -112,7 +112,7 @@ try {
 
 Output is verified against ffprobe and ffmpeg, and differs from theirs only by these rules.
 
-- **What the file states comes out as stated.** A value it leaves out is the spec's default, or `null` where the spec has none, never one taken from a later frame the way ffmpeg may fill a missing duration; a frame ffmpeg cannot parse, such as a WebVTT block it cannot split, is kept whole. `language` alone takes no default: a track that states none has `null`, where ffprobe has `eng`.
+- **What the file states comes out as stated.** A value it leaves out is the spec's default, or `null` where the spec has none, never one taken from a later frame the way ffmpeg may fill a missing duration; a frame ffmpeg cannot parse, such as a WebVTT block it cannot split, is kept whole.
 - **Time counts from the first cluster in a file with a video, audio or complex track,** where ffmpeg counts from the earliest packet of any stream, so every timestamp can differ from ffmpeg's by that gap. Other files keep the times they store, as ffmpeg does.
 - **Text is written as UTF-8.** Each invalid sequence a track stores becomes U+FFFD, where ffmpeg writes the bytes as stored.
 - **By default the index trusts the file's `Cues`,** reading only what they point at. A short list then hides frames and a wrong `CueTime` misdates them; `strict` trusts neither.

@@ -14,9 +14,12 @@ export interface Track {
   codecId: string;
   /** null when the track states none, or states an encoding over it this reader cannot undo. */
   codecPrivate: Uint8Array | null;
-  /** Exactly what the container states, unnormalised; only no statement is null. */
-  language: string | null;
-  /** The BCP 47 language, passed through as `language` is. */
+  /**
+   * Exactly what the container states, or the spec default `eng` where it states none.
+   * Where {@linkcode languageIetf} is present, the spec says to follow it instead.
+   */
+  language: string;
+  /** Passed through as stated. */
   languageIetf: string | null;
   name: string | null;
   flags: TrackFlags;

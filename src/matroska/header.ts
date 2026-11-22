@@ -260,7 +260,7 @@ function parseTracks(window: Window, tracks: Element): TrackEntry[] {
       typeCode: -1,
       codecId: "",
       codecPrivate: null,
-      language: null,
+      language: "eng",
       languageIetf: null,
       name: null,
       flags: {
