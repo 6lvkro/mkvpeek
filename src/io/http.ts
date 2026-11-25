@@ -18,13 +18,13 @@ export interface UrlOptions {
    */
   fetch?: typeof globalThis.fetch;
   /**
-   * How long the source may deliver nothing before the read is refused.
-   *
+   * How many milliseconds the source may deliver nothing before the read is refused;
+   * 0 means no limit, and the call throws a RangeError for anything but a finite number from 0 up.
    * A read that goes quiet where a redirect led is tried once more from the start, so either wait can double.
    *
    * @defaultValue no limit (a read waits until the call's `signal` cuts it, and Node's fetch gives up after 300 seconds of nothing)
    */
-  stallMs?: number | null;
+  stallMs?: number;
 }
 
 export const whyCredentialed = (parsed: URL): string | null =>
@@ -49,11 +49,13 @@ export async function urlSource(
   const send = options.fetch ?? globalThis.fetch;
   const headers = withoutHeaders(options.headers ?? {}, TRANSPORT_OWNED_HEADERS);
   const start: Hop = { url: admitted, headers };
-  const { stallMs } = options;
-  const effectiveStallMs =
-    stallMs !== null && stallMs !== undefined && Number.isFinite(stallMs) && stallMs > 0
-      ? stallMs
-      : null;
+  const { stallMs: asked } = options;
+  if (asked !== undefined && !(Number.isFinite(asked) && asked >= 0)) {
+    throw new RangeError(
+      `stallMs ${String(asked)} is not a finite number of milliseconds, 0 or above`,
+    );
+  }
+  const stallMs = asked === 0 ? undefined : asked;
   // Chrome queues concurrent Range requests to one URL behind its cache entry unless they skip the cache.
   // On Node, which has no cache, the mode would only add Cache-Control and Pragma to each request.
   const pastCache = BROWSER_SCOPES.some((scope) => scope in globalThis)
@@ -103,7 +105,7 @@ export async function urlSource(
     at: number,
     caller: AbortSignal | undefined,
   ) => {
-    const dog = watchdog(named, effectiveStallMs, caller);
+    const dog = watchdog(named, stallMs, caller);
     try {
       const sent = new Headers(hop.headers);
       const range = `bytes=${String(from)}-${String(to)}`;
@@ -249,6 +251,8 @@ const TRANSPORT_OWNED_HEADERS: ReadonlySet<string> = new Set(["host", "range", "
 
 const BROWSER_SCOPES = ["document", "DedicatedWorkerGlobalScope", "SharedWorkerGlobalScope"];
 
+const LONGEST_TIMEOUT_MS = 2 ** 31 - 1;
+
 const { setImmediate: nextTurn } = globalThis as {
   setImmediate?: (callback: (value: unknown) => void) => unknown;
 };
@@ -324,12 +328,17 @@ async function bodyInto(
   }
 }
 
-function watchdog(url: string, stallMs: number | null, caller: AbortSignal | undefined): Watchdog {
-  if (stallMs === null && caller === undefined) {
+function watchdog(
+  url: string,
+  stallMs: number | undefined,
+  caller: AbortSignal | undefined,
+): Watchdog {
+  if (stallMs === undefined && caller === undefined) {
     return { signal: undefined, alive: () => {}, off: () => {} };
   }
   const link = linkedSignal(caller);
-  if (stallMs === null) return { signal: link.signal, alive: () => {}, off: link.unlink };
+  if (stallMs === undefined) return { signal: link.signal, alive: () => {}, off: link.unlink };
+  const delay = Math.min(stallMs, LONGEST_TIMEOUT_MS);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const alive = () => {
     clearTimeout(timer);
@@ -337,7 +346,7 @@ function watchdog(url: string, stallMs: number | null, caller: AbortSignal | und
       const silent = new Error(`${url} sent nothing for ${String(stallMs)}ms`);
       link.abort(silent);
     };
-    timer = setTimeout(stall, stallMs);
+    timer = setTimeout(stall, delay);
   };
   alive();
   const off = () => {
