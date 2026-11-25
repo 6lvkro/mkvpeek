@@ -1,9 +1,19 @@
-import { open, statfs } from "node:fs/promises";
+import { type FileHandle, open, statfs } from "node:fs/promises";
 
 import { available, LARGE_READ_BYTES, lend, type Source } from "../io/source.js";
+import { RefusalError } from "../vocabulary.js";
 
 export async function fileSource(path: string): Promise<Source> {
-  const handle = await open(path, "r");
+  let handle: FileHandle;
+  try {
+    handle = await open(path, "r");
+  } catch (cause) {
+    const errno =
+      typeof cause === "object" && cause !== null && "code" in cause ? String(cause.code) : "";
+    throw new RefusalError(PATH_IS_WRONG.has(errno) ? "invalid-target" : "source-failed", {
+      cause,
+    });
+  }
   const local = await isLocalDisk(path);
   let fileSize: number | null = null;
   const size = async (): Promise<number> => {
@@ -38,6 +48,20 @@ const NETWORK_MAGIC: ReadonlySet<number> = new Set([
   0x7461636f, // OCFS2
   0x5346414f, // AFS
   0x6b414653, // kAFS
+]);
+
+/**
+ * Failures to open that only fixing the path cures.
+ * Any other, such as EMFILE, ENOTCONN, ESTALE or EIO, calls for a retry or a look at the transport.
+ */
+const PATH_IS_WRONG: ReadonlySet<string> = new Set([
+  "ENOENT",
+  "ENOTDIR",
+  "EISDIR",
+  "ENAMETOOLONG",
+  "ELOOP",
+  "EACCES",
+  "EPERM",
 ]);
 
 /** A check whose only purpose is the per-trip tuning. */

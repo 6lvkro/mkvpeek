@@ -120,9 +120,10 @@ export interface Abortable {
 }
 
 /**
- * A refusal a peek, an open, a read of frames or `attachments` throws.
+ * Thrown as a refusal by a peek, an open, a frame read or `attachments`.
  *
- * Under `source-failed`, its `cause` is what the source threw, or why the source's answer was wrong.
+ * Under `source-failed`, its `cause` is what the source threw or why the source's answer was wrong;
+ * under `invalid-target` for a path that did not open, it is what the open threw.
  */
 export class RefusalError extends Error {
   readonly code: RefusalCode;

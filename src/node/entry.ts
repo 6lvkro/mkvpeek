@@ -9,7 +9,7 @@ import { openWith, type Platform, peekWith } from "../container/open.js";
 import type { Target } from "../container/target.js";
 import { isHttpUrl, namesAuthority, urlSource } from "../io/http.js";
 import type { Source } from "../io/source.js";
-import { type Abortable, RefusalError } from "../vocabulary.js";
+import type { Abortable } from "../vocabulary.js";
 import { fileSource } from "./file.js";
 import { inflateByZlib } from "./inflate.js";
 
@@ -43,16 +43,7 @@ export function openContainer(target: Target, options?: Abortable): Promise<Cont
 const PLATFORM: Platform = { open: viaPath, inflate: inflateByZlib };
 
 /** Opens a string target as a path, or as a URL where it names one. */
-async function viaPath(target: string): Promise<Source> {
+function viaPath(target: string): Promise<Source> {
   if (isHttpUrl(target) || namesAuthority(target)) return urlSource(target);
-  try {
-    return await fileSource(target);
-  } catch (cause) {
-    const parsed = URL.parse(target);
-    const intendedAsUrl =
-      parsed !== null &&
-      (parsed.protocol === "file:" || parsed.search !== "" || parsed.hash !== "");
-    if (intendedAsUrl) throw new RefusalError("invalid-target");
-    throw new RefusalError("source-failed", { cause });
-  }
+  return fileSource(target);
 }
