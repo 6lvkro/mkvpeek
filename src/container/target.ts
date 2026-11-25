@@ -1,4 +1,4 @@
-import { isHttpUrl, urlSource, whyCredentialed } from "../io/http.js";
+import { urlSource } from "../io/http.js";
 import { memorySource } from "../io/memory.js";
 import { available, type Source, TRIPS, type Trip } from "../io/source.js";
 import { RefusalError } from "../vocabulary.js";
@@ -15,16 +15,10 @@ export interface TargetLease {
 
 type LeasedSource = Source & { readonly trip: Trip };
 
-export const viaUrl: Opener = async (target) => {
-  if (!isHttpUrl(target)) throw new RefusalError("invalid-target");
-  return urlSource(target);
-};
+export const viaUrl: Opener = (target) => urlSource(target);
 
 export async function leaseOf(target: Target, open: Opener): Promise<TargetLease> {
   if (typeof target !== "string") return { source: guarded(heldSource(target)) };
-  const parsed = URL.parse(target);
-  const secret = parsed === null ? null : whyCredentialed(parsed);
-  if (secret !== null) throw new RefusalError("invalid-target");
   const source = await open(target);
   const release = async () => {
     await source.close?.().catch(() => {});

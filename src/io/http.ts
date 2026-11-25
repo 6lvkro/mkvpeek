@@ -1,4 +1,5 @@
 import { type AsyncDisposal, disposable } from "../disposal.js";
+import { RefusalError } from "../vocabulary.js";
 import { abortReason, givenSignal, linkedSignal } from "./abort.js";
 import { available, HEAD_BYTES, lend, type Source } from "./source.js";
 
@@ -27,15 +28,11 @@ export interface UrlOptions {
   stallMs?: number;
 }
 
-export const whyCredentialed = (parsed: URL): string | null =>
-  parsed.username !== "" || parsed.password !== ""
-    ? "carries credentials in its URL, and this reader takes them as headers"
-    : null;
-
 export const namesAuthority = (target: string): boolean => /^[a-z][a-z0-9+.-]*:\/\//i.test(target);
 
 /**
- * An HTTP source over `fetch`.
+ * An HTTP source over `fetch`, which refuses a target as `invalid-target` when it is not a URL,
+ * carries credentials, or is not http(s).
  *
  * A server that answers a Range request with anything but 206 fails the read as `source-failed`;
  * an answer that the file is empty is `not-matroska`.
@@ -261,13 +258,22 @@ const withoutSecrets = (url: URL): string => `${url.protocol}//${url.host}`;
 
 function admittedUrl(url: string): URL {
   const parsed = URL.parse(url);
-  if (parsed === null) throw new Error("the target is not a URL");
-  const credentialed = whyCredentialed(parsed);
-  if (credentialed !== null) throw new Error(`${withoutSecrets(parsed)} ${credentialed}`);
+  if (parsed === null) throw inadmissible("the target is not a URL");
+  const shown = withoutSecrets(parsed);
+  if (parsed.username !== "" || parsed.password !== "") {
+    throw inadmissible(
+      `${shown} carries credentials in its URL, and this reader takes them as headers`,
+    );
+  }
   if (!speaksHttp(parsed)) {
-    throw new Error(`the target names ${parsed.protocol}, and this reader speaks http(s)`);
+    throw inadmissible(`the target names ${parsed.protocol}, and this reader speaks http(s)`);
   }
   return parsed;
+}
+
+function inadmissible(why: string): RefusalError {
+  const cause = new Error(why);
+  return new RefusalError("invalid-target", { cause });
 }
 
 /**

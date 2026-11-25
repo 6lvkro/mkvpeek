@@ -44,8 +44,7 @@ const PLATFORM: Platform = { open: viaPath, inflate: inflateByZlib };
 
 /** Opens a string target as a path, or as a URL where it names one. */
 async function viaPath(target: string): Promise<Source> {
-  if (isHttpUrl(target)) return urlSource(target);
-  if (namesAuthority(target)) throw new RefusalError("invalid-target");
+  if (isHttpUrl(target) || namesAuthority(target)) return urlSource(target);
   try {
     return await fileSource(target);
   } catch (cause) {
