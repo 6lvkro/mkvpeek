@@ -49,7 +49,7 @@
     "dist"
   ],
   "engines": {
-    "node": ">=22.1"
+    "node": ">=22.13"
   },
   "scripts": {
     "build": "tsx build.ts",
