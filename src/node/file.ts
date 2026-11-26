@@ -4,6 +4,8 @@ import { available, LARGE_READ_BYTES, lend, type Source } from "../io/source.js"
 import { RefusalError } from "../vocabulary.js";
 
 export async function fileSource(path: string): Promise<Source & { close(): Promise<void> }> {
+  // On a mount each is a round trip, so statfs goes out while the open is awaited.
+  const checking = isLocalDisk(path);
   let handle: FileHandle;
   try {
     handle = await open(path, "r");
@@ -14,7 +16,7 @@ export async function fileSource(path: string): Promise<Source & { close(): Prom
       cause,
     });
   }
-  const local = await isLocalDisk(path);
+  const local = await checking;
   let fileSize: number | null = null;
   const size = async (): Promise<number> => {
     fileSize ??= (await handle.stat()).size;
