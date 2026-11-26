@@ -6,7 +6,6 @@ import type { Inflate } from "../io/source.js";
 import { ID } from "./ids.js";
 
 export interface ContentEncoding {
-  order: number;
   scope: number;
   /** null for an encryption, or for a type this reader does not know. */
   compression: ContentCompression | null;
@@ -20,46 +19,23 @@ interface ContentCompression {
   settings: Uint8Array | null;
 }
 
-export const FRAMES_SCOPE = 1;
-
-export function encodingsIn(window: Window, list: Element): ContentEncoding[] | null {
-  try {
-    const encodings: ContentEncoding[] = [];
-    for (const el of E.children(window, list.body, list.size)) {
-      if (el.id === ID.contentEncoding.ENCODING) {
-        if (encodings.length === MAX_CONTENT_ENCODINGS) throw new E.GrammarError();
-        encodings.push(encodingOf(window, el));
-      }
+export function encodingsIn(window: Window, list: Element): ContentEncoding[] {
+  const encodings: ContentEncoding[] = [];
+  for (const el of E.children(window, list.body, list.size)) {
+    if (el.id === ID.contentEncoding.ENCODING) {
+      if (encodings.length === MAX_CONTENT_ENCODINGS) throw new E.GrammarError();
+      encodings.push(encodingOf(window, el));
     }
-    return encodings;
-  } catch (error) {
-    E.throwUnlessGrammar(error);
-    return null;
   }
-}
-
-/** A stated compression that does not inflate counts as one this reader cannot undo. */
-export async function codecPrivateOf(
-  stored: Uint8Array | null,
-  encodings: readonly ContentEncoding[] | null,
-  inflate: Inflate,
-): Promise<Uint8Array | null> {
-  if (stored === null) return null;
-  const undo = undoFor(encodings, CODEC_PRIVATE_SCOPE, inflate);
-  if (undo === null) return stored;
-  if (undo === false) return null;
-  return undo(stored).catch(() => null);
+  return encodings;
 }
 
 export function undoFor(
-  encodings: readonly ContentEncoding[] | null,
-  scope: number,
+  encodings: readonly ContentEncoding[],
   inflate: Inflate,
 ): Undo | null | false {
-  if (encodings === null || encodings.some(reachesPastKnownScopes)) return false;
-  const covering = encodings.filter((encoding) => (encoding.scope & scope) !== 0);
-  const ordered = covering.sort((a, b) => b.order - a.order);
-  const steps = ordered.map((encoding) => stepOf(encoding, inflate));
+  const covering = encodings.filter((encoding) => (encoding.scope & FRAMES_SCOPE) !== 0);
+  const steps = covering.map((encoding) => stepOf(encoding, inflate));
   const undos = steps.filter((step) => step !== null);
   if (undos.length < steps.length) return false;
   if (undos.length === 0) return null;
@@ -79,9 +55,7 @@ const MAX_CONTENT_ENCODINGS = 16;
 
 const HEADER_STRIPPING_ALGO = 3;
 
-const CODEC_PRIVATE_SCOPE = 2;
-
-const KNOWN_SCOPES = FRAMES_SCOPE | CODEC_PRIVATE_SCOPE;
+const FRAMES_SCOPE = 1;
 
 /** The most any stored stream is undone to, where ffmpeg stops growing a frame's buffer. */
 const MAX_INFLATED_BYTES = 10_000_000;
@@ -89,9 +63,6 @@ const MAX_INFLATED_BYTES = 10_000_000;
 const MAX_AMPLIFICATION = 64;
 
 const COMPRESSION_TYPE = 0;
-
-const reachesPastKnownScopes = ({ scope }: ContentEncoding): boolean =>
-  (scope & ~KNOWN_SCOPES) !== 0;
 
 function stepOf({ compression }: ContentEncoding, inflate: Inflate): Inflate | null {
   if (compression?.algo === ZLIB_ALGO) return inflate;
@@ -108,15 +79,12 @@ function stepOf({ compression }: ContentEncoding, inflate: Inflate): Inflate | n
 }
 
 function encodingOf(window: Window, encodingEl: Element): ContentEncoding {
-  let order = 0;
   let scope = FRAMES_SCOPE;
   let type = COMPRESSION_TYPE;
   let compression: ContentCompression = { algo: ZLIB_ALGO, settings: null };
   for (const field of E.children(window, encodingEl.body, encodingEl.size)) {
     const { id } = field;
-    if (id === ID.contentEncoding.ORDER) {
-      order = E.readUint(window, field);
-    } else if (id === ID.contentEncoding.SCOPE) {
+    if (id === ID.contentEncoding.SCOPE) {
       scope = E.readUint(window, field);
     } else if (id === ID.contentEncoding.TYPE) {
       type = E.readUint(window, field);
@@ -124,7 +92,7 @@ function encodingOf(window: Window, encodingEl: Element): ContentEncoding {
       compression = compressionOf(window, field);
     }
   }
-  return { order, scope, compression: type === COMPRESSION_TYPE ? compression : null };
+  return { scope, compression: type === COMPRESSION_TYPE ? compression : null };
 }
 
 function compressionOf(window: Window, compressionEl: Element): ContentCompression {

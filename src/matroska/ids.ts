@@ -53,7 +53,6 @@ export const ID = {
   },
   contentEncoding: {
     ENCODING: 0x6240,
-    ORDER: 0x5031,
     SCOPE: 0x5032,
     TYPE: 0x5033,
     COMPRESSION: 0x5034,

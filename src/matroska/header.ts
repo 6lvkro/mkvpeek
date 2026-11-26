@@ -1,6 +1,5 @@
 import type { Element, Window } from "../ebml.js";
 import * as E from "../ebml.js";
-import { stopIfAborted } from "../io/abort.js";
 import { HEAD_BYTES, type Inflate, type Source } from "../io/source.js";
 import { heldOrRead, windowAt } from "../io/windows.js";
 import {
@@ -18,20 +17,12 @@ import {
   hopTopLevel,
   type Located,
   optional,
-  pastSegment,
   readClusterTicks,
   readsAs,
   readTopLevel,
   type Segment,
 } from "./chain.js";
-import {
-  type ContentEncoding,
-  codecPrivateOf,
-  encodingsIn,
-  FRAMES_SCOPE,
-  type Undo,
-  undoFor,
-} from "./encoding.js";
+import { type ContentEncoding, encodingsIn, type Undo, undoFor } from "./encoding.js";
 import { ID } from "./ids.js";
 
 /** A Segment whose head, Tracks and Tags are read. */
@@ -58,7 +49,6 @@ export async function openSegment(
   inflate: Inflate,
   signal: AbortSignal | undefined,
 ): Promise<OpenedSegment> {
-  stopIfAborted(signal);
   const fileSize = await source.size(signal);
   const head = await windowAt({ source, fileSize }, 0, HEAD_BYTES, signal);
 
@@ -69,9 +59,7 @@ export async function openSegment(
   // so its head alone is read without the file size as its bound.
   const unbounded = { ...head, fileSize: Number.POSITIVE_INFINITY };
   const segmentEl = E.readElement(unbounded, ebml.next);
-  if (typeof segmentEl === "string" || segmentEl.id !== ID.root.SEGMENT) {
-    throw new RefusalError("malformed");
-  }
+  if (typeof segmentEl === "string") throw new RefusalError("malformed");
 
   const stated = "open" in segmentEl ? fileSize : segmentEl.next;
   const segment: Segment = {
@@ -97,15 +85,13 @@ export async function openSegment(
     0,
   );
   const tagsByUid = handed > MAX_SIMPLE_TAGS ? noTags : trackTags;
-  const meant = async ({ typeCode, encodings, ...stated }: TrackEntry): Promise<OpenedTrack> => {
-    const codecPrivate = await codecPrivateOf(stated.codecPrivate, encodings, inflate);
+  const meant = ({ typeCode, encodings, ...stated }: TrackEntry): OpenedTrack => {
     const type = TYPE_BY_CODE.get(typeCode) ?? "unknown";
     const tags = stated.uid === null ? [] : (tagsByUid.get(stated.uid) ?? []);
-    // Written back where it was spread, so the keys keep the order Track states them in.
-    const track = { type, ...stated, codecPrivate, tags };
-    return { track, undo: undoFor(encodings, FRAMES_SCOPE, inflate) };
+    const track = { type, ...stated, tags };
+    return { track, undo: undoFor(encodings, inflate) };
   };
-  const openedTracks = await Promise.all(parsed.map(meant));
+  const openedTracks = parsed.map(meant);
   return { source, segment, offsets, openedTracks, head };
 }
 
@@ -126,11 +112,9 @@ export function readFirstClusterTicks(
   return optional<number | null>(null, () => firstClusterTicksIn(located));
 }
 
-/** Its CodecPrivate is as stored, before the encodings are undone. */
 interface TrackEntry extends Omit<Track, "type" | "tags"> {
   typeCode: number;
-  /** null when the track states ContentEncodings that do not parse. */
-  encodings: ContentEncoding[] | null;
+  encodings: ContentEncoding[];
 }
 
 interface Placed {
@@ -197,13 +181,7 @@ function locateTopLevel(head: Window, segment: Segment): Placed {
   while (pos < segment.end) {
     const el = readTopLevel(head, pos, segment);
     if (typeof el === "string") break;
-    if ("open" in el) {
-      if (el.id === ID.segment.CLUSTER && !offsets.has(el.id)) {
-        offsets.set(el.id, pos);
-      }
-      break;
-    }
-    if (pastSegment(el, segment)) break;
+    if ("open" in el) break;
     if (!offsets.has(el.id)) {
       offsets.set(el.id, pos);
     }
@@ -212,13 +190,9 @@ function locateTopLevel(head: Window, segment: Segment): Placed {
     pos = el.next;
   }
   let chained: number | null = null;
-  try {
-    for (const seekHead of seekHeads) {
-      const named = placeSeeks(head, seekHead, segment, offsets);
-      chained ??= named[0] ?? null;
-    }
-  } catch (error) {
-    E.throwUnlessGrammar(error);
+  for (const seekHead of seekHeads) {
+    const named = placeSeeks(head, seekHead, segment, offsets);
+    chained ??= named[0] ?? null;
   }
   return { offsets, chained };
 }
@@ -372,9 +346,7 @@ function parseInfo(window: Window, info: Element): ContainerInfo {
 
 function parseTimestampScale(window: Window, info: Element): number {
   for (const field of E.children(window, info.body, info.size)) {
-    if (field.id !== ID.info.TIMESTAMP_SCALE) continue;
-    const scale = E.readUint(window, field);
-    if (scale > 0) return scale;
+    if (field.id === ID.info.TIMESTAMP_SCALE) return E.readUint(window, field);
   }
   return DEFAULT_TIMESTAMP_SCALE;
 }

@@ -80,7 +80,7 @@ export function* children(window: Window, body: number, size: number): Generator
   const end = body + size;
   while (at < end) {
     const el = readElement(window, at);
-    if (!fits(el, end)) throw new GrammarError();
+    if (!decoded(el)) throw new GrammarError();
     yield el;
     at = el.next;
   }

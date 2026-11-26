@@ -117,7 +117,7 @@ Output is verified against ffprobe and ffmpeg, and differs from theirs only by t
 - **Text is written as UTF-8.** Each invalid sequence a track stores becomes U+FFFD, where ffmpeg writes the bytes as stored.
 - **By default the index trusts the file's `Cues`,** reading only what they point at. A short list then hides frames and a wrong `CueTime` misdates them; `strict` trusts neither.
 
-Anything else the spec defines that a served read distorts or loses is a bug.
+Anything else a served read distorts or loses, in a file a muxer wrote or that a cut or a hole of zeros left, is a bug.
 
 ## License
 

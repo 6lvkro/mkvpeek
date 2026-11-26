@@ -12,7 +12,7 @@ export interface Track {
   uid: string | null;
   /** The Matroska CodecID, such as `S_TEXT/ASS`. */
   codecId: string;
-  /** null when the track states none, or states an encoding over it this reader cannot undo. */
+  /** As the track stored it, null where it states none. */
   codecPrivate: Uint8Array | null;
   /**
    * Exactly what the container states, or the spec default `eng` where it states none.

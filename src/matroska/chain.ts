@@ -43,8 +43,6 @@ type ElementRead = ReturnType<typeof E.readElement>;
 /** Enough to read a cluster's header and its Timestamp. */
 export const CLUSTER_PROBE_BYTES = 64;
 
-export const pastSegment = (el: Element, segment: Segment): boolean => el.next > segment.end;
-
 export const readsAs = (el: ElementRead, id: number): el is Element =>
   E.decoded(el) && el.id === id;
 
@@ -71,7 +69,7 @@ export async function* hopTopLevel(
     const el = E.readElement(window, pos);
     if (typeof el === "string") throw new E.GrammarError();
     const isOpen = "open" in el;
-    if (isOpen ? el.id !== ID.segment.CLUSTER : pastSegment(el, pass.segment)) {
+    if (isOpen ? el.id !== ID.segment.CLUSTER : el.next > pass.segment.end) {
       throw new E.GrammarError();
     }
     yield { at: pos, el, window };

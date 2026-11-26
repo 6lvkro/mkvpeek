@@ -85,7 +85,7 @@ async function readAttachedFile(
 /**
  * Null past the bound.
  *
- * A child that does not read or that runs past its parent ends the walk, which answers its last window.
+ * A child that cannot be read ends the walk, which returns its last window.
  */
 async function eachChildIn(
   located: Located,
@@ -101,7 +101,7 @@ async function eachChildIn(
     if (children > MAX_ATTACHMENT_CHILDREN) return null;
     window = await probed(located, pos, parent.next, window);
     const field = E.readElement(window, pos);
-    if (!E.fits(field, parent.next)) return window;
+    if (!E.decoded(field)) return window;
     const nextWindow = await visit(pos, field, window);
     if (nextWindow === null) return null;
     window = nextWindow;

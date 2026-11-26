@@ -27,41 +27,34 @@ function parseCues(window: Window, cues: Element, segment: Segment): CueIndex {
   const byTrack: CueIndex = new Map();
   // Every subtitle frame has a cue point, so each head is read into one cursor rather than an object per element.
   const cursor = E.elementCursor();
-  const readElementHeader = (at: number, end: number) => {
-    if (!E.fitsInto(window, at, end, cursor)) throw new E.GrammarError();
+  const readElementHeader = (at: number) => {
+    if (!E.readElementInto(window, at, cursor) || cursor.open) throw new E.GrammarError();
   };
   const cursorUint = () => E.readUintAt(window, cursor.body, cursor.next - cursor.body);
-  const pointTicks = (body: number, next: number) => {
-    let fieldAt = body;
-    while (fieldAt < next) {
-      readElementHeader(fieldAt, next);
-      if (cursor.id === ID.cue.TIME) return cursorUint();
-      fieldAt = cursor.next;
-    }
-    return null;
-  };
   const end = cues.body + cues.size;
   let at = cues.body;
   while (at < end) {
-    readElementHeader(at, end);
+    readElementHeader(at);
     const pointId = cursor.id;
     const pointBody = cursor.body;
     const pointNext = cursor.next;
     if (pointId === ID.cue.POINT) {
-      const ticks = pointTicks(pointBody, pointNext);
+      let ticks: number | null = null;
       let fieldAt = pointBody;
       while (fieldAt < pointNext) {
-        readElementHeader(fieldAt, pointNext);
+        readElementHeader(fieldAt);
         const fieldId = cursor.id;
         const fieldBody = cursor.body;
         const fieldNext = cursor.next;
-        if (fieldId === ID.cue.TRACK_POSITIONS) {
+        if (fieldId === ID.cue.TIME) {
+          ticks = cursorUint();
+        } else if (fieldId === ID.cue.TRACK_POSITIONS) {
           let trackNumber = 0;
           let clusterPos = 0;
           let relPos = 0;
           let itemAt = fieldBody;
           while (itemAt < fieldNext) {
-            readElementHeader(itemAt, fieldNext);
+            readElementHeader(itemAt);
             const itemId = cursor.id;
             const value = cursorUint();
             if (itemId === ID.cue.TRACK) {
