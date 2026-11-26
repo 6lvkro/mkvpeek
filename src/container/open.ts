@@ -1,7 +1,7 @@
 import { disposable } from "../disposal.js";
 import { claimFor } from "../frames/claim.js";
 import type { Frame, FrameOptions } from "../frames/contract.js";
-import type { FrameFile } from "../frames/file.js";
+import type { Bought, FrameFile } from "../frames/file.js";
 import { framesOf } from "../frames/read.js";
 import { timelineOf } from "../frames/timeline.js";
 import { settledFrameOptions } from "../frames/tuning.js";
@@ -68,6 +68,8 @@ export async function openWith(
 }
 
 type PartRead<T> = (signal: AbortSignal) => Promise<T>;
+
+type Buy<T> = (opened: OpenedSegment, signal: AbortSignal) => Promise<T>;
 
 interface SharedRead<T> {
   answer: Promise<T>;
@@ -206,16 +208,44 @@ function handedOut({ track }: OpenedTrack): Track {
 }
 
 function fileOf(opened: OpenedSegment, info: ContainerInfo, closing: AbortSignal): FrameFile {
-  const firstClusterTicks = sharedAndKept(
-    (signal) => readFirstClusterTicks(opened, signal),
-    closing,
-  );
-  const cues = sharedAndKept((signal) => readCues(opened, signal), closing);
-  const timeline = (signal: AbortSignal) => {
-    const first = () => firstClusterTicks(signal);
-    return timelineOf(opened.openedTracks, info, first);
+  const firstClusterTicks = boughtOnce(opened, readFirstClusterTicks, closing);
+  const cues = boughtOnce(opened, readCues, closing);
+  const timeline = async (signal: AbortSignal) => {
+    let bytes = 0;
+    const first = async () => {
+      const ticks = await firstClusterTicks(signal);
+      bytes = ticks.bytes;
+      return ticks.value;
+    };
+    const value = await timelineOf(opened.openedTracks, info, first);
+    return { value, bytes };
   };
   return { ...opened, timeline, cues };
+}
+
+function boughtOnce<T>(
+  opened: OpenedSegment,
+  buy: Buy<T>,
+  closing: AbortSignal,
+): PartRead<Bought<T>> {
+  const kept = sharedAndKept(async (signal) => {
+    let bytes = 0;
+    const read: Source["read"] = async (...args) => {
+      const got = await opened.source.read(...args);
+      bytes += got.length;
+      return got;
+    };
+    const counted = { ...opened, source: { ...opened.source, read } };
+    const value = await buy(counted, signal);
+    return { value, bytes };
+  }, closing);
+  let answered = false;
+  return async (signal) => {
+    const bought = await kept(signal);
+    if (answered) return { ...bought, bytes: 0 };
+    answered = true;
+    return bought;
+  };
 }
 
 /**

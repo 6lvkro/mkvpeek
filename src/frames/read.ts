@@ -64,7 +64,7 @@ async function* batchesOf(
     }
   }
   const watch = watching("walk");
-  const timeline = await file.timeline(watch.signal);
+  const { value: timeline } = await file.timeline(watch.signal);
   const onTimeline = (frame: BlockFrame) => {
     const claim = claims.get(frame.trackNumber) as TrackClaim;
     return frameOn(frame, claim.track.index, timeline);

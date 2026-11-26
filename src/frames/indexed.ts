@@ -38,10 +38,12 @@ export async function* framesByIndex(
 ): AsyncGenerator<IndexedGroup> {
   try {
     const parts = [() => file.timeline(watch.signal), () => file.cues(watch.signal)] as const;
-    const [timeline, cues] = await gathered(parts, knobs.concurrency, watch.signal);
+    const [timelineBought, cuesBought] = await gathered(parts, knobs.concurrency, watch.signal);
+    const { value: timeline } = timelineBought;
+    const { value: cues } = cuesBought;
     const plan = planFrames(cues, claims, strict);
     const { head } = file;
-    const headBytes = head.bytes.length;
+    const headBytes = head.bytes.length + timelineBought.bytes + cuesBought.bytes;
     const stones = stonesOf(file, cues, claims);
     const rounds: PlannedRound[] = [];
     for (let start = 0; start < plan.length; start += FRAMES_PER_ROUND) {
