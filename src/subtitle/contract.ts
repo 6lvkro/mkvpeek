@@ -6,7 +6,7 @@ export type SubtitlePiece = SubtitleFile;
 export interface SubtitleFile<T = Bytes> {
   track: Track;
   format: SubtitleFormat;
-  /** UTF-8 for the text formats. */
+  /** In the text formats, the body is exactly the bytes the track stores. */
   bytes: T;
 }
 

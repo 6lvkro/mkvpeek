@@ -7,9 +7,11 @@ interface Elapsed {
   fraction: number;
 }
 
-export const UTF8 = new TextDecoder("utf-8", { ignoreBOM: true });
-
 export const ENCODER = new TextEncoder();
+
+export const CR = 0x0d;
+
+export const LF = 0x0a;
 
 export const MS_PER_SECOND = 1000;
 

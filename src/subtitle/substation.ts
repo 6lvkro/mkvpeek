@@ -1,30 +1,30 @@
 import type { Frame } from "../frames/contract.js";
 import type { Track } from "../vocabulary.js";
 import type { Assembler, Spool } from "./spool.js";
-import { clockFields, ENCODER, timesOf, UTF8 } from "./text.js";
+import { CR, clockFields, LF, timesOf } from "./text.js";
 
 interface Script {
-  text: string;
+  bytes: Uint8Array;
   format: Dialect;
 }
 
 export function substationScript(track: Track): Script | null {
   if (track.codecPrivate === null) return null;
-  const text = UTF8.decode(track.codecPrivate);
-  const format = text.includes("\n[V4+ Styles]") ? "ass" : "ssa";
-  return { text, format };
+  const bytes = track.codecPrivate;
+  const format = indexOfAscii(bytes, "\n[V4+ Styles]") < 0 ? "ssa" : "ass";
+  return { bytes, format };
 }
 
-export function startSubstation({ text: script, format }: Script, out: Spool): Assembler {
+export function startSubstation({ bytes: script, format }: Script, out: Spool): Assembler {
   const { prefix } = DIALECTS[format];
-  const eventsAt = script.indexOf("\n[Events]");
-  const formatAt = eventsAt < 0 ? -1 : script.indexOf("Format:", eventsAt);
-  const formatEnd = formatAt < 0 ? -1 : script.indexOf("\n", formatAt);
+  const eventsAt = indexOfAscii(script, "\n[Events]");
+  const formatAt = eventsAt < 0 ? -1 : indexOfAscii(script, "Format:", eventsAt);
+  const formatEnd = formatAt < 0 ? -1 : script.indexOf(LF, formatAt);
   const headEnd = formatEnd < 0 ? script.length : formatEnd + 1;
-  const headText = lines(script.slice(0, headEnd));
-  const trailerText = lines(script.slice(headEnd));
+  const head = lines(script.subarray(0, headEnd));
+  const trailer = lines(script.subarray(headEnd));
   const opening = `Dialogue: ${prefix}`;
-  out.write(headText);
+  out.put(head);
   const order = new ReadOrder();
   const add = (frame: Frame) => {
     const dialogue = dialogueOf(frame, prefix);
@@ -34,7 +34,7 @@ export function startSubstation({ text: script, format }: Script, out: Spool): A
   const end = () => {
     const rest = order.drain();
     writeDialogues(out, opening, rest);
-    out.write(trailerText);
+    out.put(trailer);
   };
   return { add, end };
 }
@@ -107,13 +107,9 @@ const LINE_PUNCTUATION_BYTES = 4;
 const COMMA = 0x2c;
 const COLON = 0x3a;
 const DOT = 0x2e;
-const CR = 0x0d;
-const LF = 0x0a;
 const MINUS = 0x2d;
 const ZERO = 0x30;
 const NINE = 0x39;
-const CONTINUATION_LOW = 0x80;
-const CONTINUATION_HIGH = 0xbf;
 
 const isDigit = (byte: number): boolean => byte >= ZERO && byte <= NINE;
 
@@ -121,10 +117,22 @@ const precedes = (a: QueuedDialogue, b: QueuedDialogue): boolean =>
   a.order < b.order || (a.order === b.order && a.arrival < b.arrival);
 
 /** CRLF and LF end a line, and each is written ending in LF. */
-function lines(text: string): string {
-  const split = text.split(/\r?\n/);
-  if (split.at(-1) === "") split.pop();
-  return split.map((line) => `${line}\n`).join("");
+function lines(bytes: Uint8Array): Uint8Array {
+  const written = new Uint8Array(bytes.length + 1);
+  let size = 0;
+  let at = 0;
+  while (at < bytes.length) {
+    const feed = bytes.indexOf(LF, at);
+    const end = feed < 0 ? bytes.length : feed;
+    const stop = end > at && bytes[end - 1] === CR ? end - 1 : end;
+    const line = bytes.subarray(at, stop);
+    written.set(line, size);
+    size += stop - at;
+    written[size] = LF;
+    size += 1;
+    at = end + 1;
+  }
+  return written.subarray(0, size);
 }
 
 /** A field stops at a NUL as at any byte not its own, so only the text is cut at the first one. */
@@ -141,10 +149,16 @@ function dialogueOf(frame: Frame, prefix: string): Dialogue {
   while (data[restEnd - 1] === CR || data[restEnd - 1] === LF) {
     restEnd -= 1;
   }
-  const rest = data.subarray(restAt, restEnd);
-  const text = isUtf8(rest) ? rest : ENCODER.encode(UTF8.decode(rest));
+  const text = data.subarray(restAt, restEnd);
   const [start, end] = timesOf(frame, CS_PER_SECOND);
   return { order: order.value, layer: String(layer.value), start, end, text };
+}
+
+function indexOfAscii(bytes: Uint8Array, ascii: string, from = 0): number {
+  for (let at = from; at + ascii.length <= bytes.length; at += 1) {
+    if (past(bytes, at, ascii) !== at) return at;
+  }
+  return -1;
 }
 
 function past(bytes: Uint8Array, at: number, prefix: string): number {
@@ -163,47 +177,6 @@ function leadingNumber(bytes: Uint8Array, at: number): LeadingNumber {
     end += 1;
   }
   return { value: negative ? -value : value, end };
-}
-
-/**
- * Whether TextDecoder takes the bytes whole, by its UTF-8 decoder's steps up to the first error.
- *
- * @see {@link https://encoding.spec.whatwg.org/#utf-8-decoder}
- */
-function isUtf8(bytes: Uint8Array): boolean {
-  let needed = 0;
-  let lower = CONTINUATION_LOW;
-  let upper = CONTINUATION_HIGH;
-  for (let at = 0; at < bytes.length; at += 1) {
-    const byte = bytes[at] as number;
-    if (needed > 0) {
-      if (byte < lower || byte > upper) return false;
-      lower = CONTINUATION_LOW;
-      upper = CONTINUATION_HIGH;
-      needed -= 1;
-    } else if (byte >= 0xc2 && byte <= 0xdf) {
-      needed = 1;
-    } else if (byte >= 0xe0 && byte <= 0xef) {
-      needed = 2;
-      if (byte === 0xe0) {
-        lower = 0xa0;
-      }
-      if (byte === 0xed) {
-        upper = 0x9f;
-      }
-    } else if (byte >= 0xf0 && byte <= 0xf4) {
-      needed = 3;
-      if (byte === 0xf0) {
-        lower = 0x90;
-      }
-      if (byte === 0xf4) {
-        upper = 0x8f;
-      }
-    } else if (byte > 0x7f) {
-      return false;
-    }
-  }
-  return needed === 0;
 }
 
 /** The queue is a heap whose root goes out first. */

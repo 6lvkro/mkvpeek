@@ -1,58 +1,116 @@
 import type { Frame } from "../frames/contract.js";
 import type { Assembler, Spool } from "./spool.js";
-import { clockFields, MS_PER_SECOND, padded, timesOf, UTF8 } from "./text.js";
+import { CR, clockFields, LF, MS_PER_SECOND, padded, timesOf } from "./text.js";
 
 export function startVtt(out: Spool): Assembler {
   out.write("WEBVTT\n");
-  return { add: (frame) => out.write(cueBlock(frame)) };
+  return { add: (frame) => writeCue(out, frame) };
 }
 
 export function startMatroskaVtt(codecPrivate: Uint8Array | null, out: Spool): Assembler {
-  const header = codecPrivate === null ? "WEBVTT" : UTF8.decode(codecPrivate);
-  out.write(`${header}\n`);
-  return { add: (frame) => out.write(matroskaCueBlock(frame)) };
+  if (codecPrivate === null) {
+    out.write("WEBVTT");
+  } else {
+    out.put(codecPrivate);
+  }
+  out.write("\n");
+  return { add: (frame) => writeMatroskaCue(out, frame) };
 }
 
 interface VttCue {
-  id: string;
-  settings: string;
-  text: string;
+  id: Uint8Array;
+  settings: Uint8Array;
+  text: Uint8Array;
 }
 
-function cueBlock(frame: Frame): string {
-  const { id, settings, text } = vttCueOf(UTF8.decode(frame.data));
+const NOTHING = new Uint8Array(0);
+
+function writeCue(out: Spool, frame: Frame): void {
+  const { id, settings, text } = vttCueOf(frame.data);
   const [start, end] = timesOf(frame, MS_PER_SECOND);
-  const idLine = id === "" ? "" : `${id}\n`;
-  const timingTail = settings === "" ? "" : ` ${settings}`;
-  return `\n${idLine}${vttTime(start)} --> ${vttTime(end)}${timingTail}\n${text}\n`;
+  out.write("\n");
+  if (id.length > 0) {
+    out.put(id);
+    out.write("\n");
+  }
+  out.write(`${vttTime(start)} --> ${vttTime(end)}`);
+  if (settings.length > 0) {
+    out.write(" ");
+    out.put(settings);
+  }
+  out.write("\n");
+  out.put(text);
+  out.write("\n");
 }
 
-function matroskaCueBlock(frame: Frame): string {
-  const additional = frame.additional === undefined ? "" : UTF8.decode(frame.additional);
-  const [settings = "", id = "", ...rest] = additional.split("\n");
-  const comments = lineEndsTrimmed(rest.join("\n"));
+function writeMatroskaCue(out: Spool, frame: Frame): void {
+  const additional = frame.additional ?? NOTHING;
+  const settingsEnd = lineFeedAt(additional, 0);
+  const idEnd = lineFeedAt(additional, settingsEnd + 1);
+  const settings = additional.subarray(0, settingsEnd);
+  const id = additional.subarray(settingsEnd + 1, idEnd);
+  const comments = lineEndsTrimmed(additional.subarray(idEnd + 1));
+  const text = lineEndsTrimmed(frame.data);
   const [start, end] = timesOf(frame, MS_PER_SECOND);
-  const commentBlock = comments === "" ? "" : `\n${comments}\n`;
-  const idLine = id === "" ? "" : `${id}\n`;
-  const timingTail = settings === "" ? "" : ` ${settings}`;
-  const text = lineEndsTrimmed(UTF8.decode(frame.data));
-  return `${commentBlock}\n${idLine}${fullVttTime(start)} --> ${fullVttTime(end)}${timingTail}\n${text}\n`;
+  if (comments.length > 0) {
+    out.write("\n");
+    out.put(comments);
+    out.write("\n");
+  }
+  out.write("\n");
+  if (id.length > 0) {
+    out.put(id);
+    out.write("\n");
+  }
+  out.write(`${fullVttTime(start)} --> ${fullVttTime(end)}`);
+  if (settings.length > 0) {
+    out.write(" ");
+    out.put(settings);
+  }
+  out.write("\n");
+  out.put(text);
+  out.write("\n");
 }
 
-function vttCueOf(payload: string): VttCue {
-  const match = /^([^\r\n]*)\r?\n([^\r\n]*)\r?\n/.exec(payload);
-  if (match === null) return { id: "", settings: "", text: lineEndsTrimmed(payload) };
-  const id = match[1] as string;
-  const settings = match[2] as string;
-  return { id, settings, text: lineEndsTrimmed(payload.slice(match[0].length)) };
+function vttCueOf(payload: Uint8Array): VttCue {
+  const idEnd = lineEnd(payload, 0);
+  const settingsAt = pastBreak(payload, idEnd);
+  const settingsEnd = settingsAt === null ? null : lineEnd(payload, settingsAt);
+  const textAt = settingsEnd === null ? null : pastBreak(payload, settingsEnd);
+  if (settingsAt === null || settingsEnd === null || textAt === null) {
+    return { id: NOTHING, settings: NOTHING, text: lineEndsTrimmed(payload) };
+  }
+  const id = payload.subarray(0, idEnd);
+  const settings = payload.subarray(settingsAt, settingsEnd);
+  const text = lineEndsTrimmed(payload.subarray(textAt));
+  return { id, settings, text };
 }
 
-function lineEndsTrimmed(text: string): string {
-  let end = text.length;
-  while (text[end - 1] === "\r" || text[end - 1] === "\n") {
+function lineFeedAt(bytes: Uint8Array, from: number): number {
+  const at = bytes.indexOf(LF, from);
+  return at < 0 ? bytes.length : at;
+}
+
+function lineEnd(bytes: Uint8Array, from: number): number {
+  let at = from;
+  while (at < bytes.length && bytes[at] !== CR && bytes[at] !== LF) {
+    at += 1;
+  }
+  return at;
+}
+
+function pastBreak(bytes: Uint8Array, at: number): number | null {
+  if (bytes[at] === LF) return at + 1;
+  if (bytes[at] === CR && bytes[at + 1] === LF) return at + 2;
+  return null;
+}
+
+function lineEndsTrimmed(bytes: Uint8Array): Uint8Array {
+  let end = bytes.length;
+  while (bytes[end - 1] === CR || bytes[end - 1] === LF) {
     end -= 1;
   }
-  return text.slice(0, end);
+  return bytes.subarray(0, end);
 }
 
 function vttTime(ms: number): string {
