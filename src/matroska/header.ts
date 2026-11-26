@@ -6,6 +6,7 @@ import {
   type ContainerInfo,
   RefusalError,
   type Track,
+  type TrackFlags,
   type TrackTag,
   type TrackType,
 } from "../vocabulary.js";
@@ -112,10 +113,13 @@ export function readFirstClusterTicks(
   return optional<number | null>(null, () => firstClusterTicksIn(located));
 }
 
-interface TrackEntry extends Omit<Track, "type" | "tags"> {
+interface TrackEntry extends Writable<Omit<Track, "type" | "tags" | "flags">> {
+  flags: Writable<TrackFlags>;
   typeCode: number;
   encodings: ContentEncoding[];
 }
+
+type Writable<T> = { -readonly [K in keyof T]: T[K] };
 
 interface Placed {
   offsets: Map<number, number>;
@@ -325,7 +329,7 @@ function flagOf(window: Window, field: Element): boolean {
 
 function parseInfo(window: Window, info: Element): ContainerInfo {
   const scale = parseTimestampScale(window, info);
-  const out: ContainerInfo = { ...defaultInfo(), timestampScale: scale };
+  const out: Writable<ContainerInfo> = { ...defaultInfo(), timestampScale: scale };
   for (const field of E.children(window, info.body, info.size)) {
     const { id } = field;
     if (id === ID.info.TITLE) {

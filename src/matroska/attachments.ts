@@ -52,35 +52,36 @@ async function readAttachedFile(
   held: Window,
   reach: number,
 ): Promise<{ file: Attachment; window: Window } | null> {
-  const out: Attachment = {
-    fileName: null,
-    mimeType: null,
-    description: null,
-    at: null,
-    size: 0,
-    uid: null,
-  };
-  const visit: Visit = async (at, field, held) => {
+  let fileName: string | null = null;
+  let mimeType: string | null = null;
+  let description: string | null = null;
+  let at: number | null = null;
+  let size = 0;
+  let uid: string | null = null;
+  const visit: Visit = async (fieldAt, field, held) => {
     if (field.id === ID.attachment.FILE_DATA) {
-      out.at = field.body;
-      out.size = field.size;
+      at = field.body;
+      size = field.size;
       return held;
     }
-    if (field.next - at > MAX_ATTACHED_FIELD_BYTES) return held;
-    const window = await heldOrRead(located.source, at, field.next - at, held, located.signal);
+    if (field.next - fieldAt > MAX_ATTACHED_FIELD_BYTES) return held;
+    const length = field.next - fieldAt;
+    const window = await heldOrRead(located.source, fieldAt, length, held, located.signal);
     if (field.id === ID.attachment.FILE_NAME) {
-      out.fileName = E.readUtf8(window, field);
+      fileName = E.readUtf8(window, field);
     } else if (field.id === ID.attachment.FILE_MIME) {
-      out.mimeType = E.readAscii(window, field);
+      mimeType = E.readAscii(window, field);
     } else if (field.id === ID.attachment.FILE_DESCRIPTION) {
-      out.description = E.readUtf8(window, field);
+      description = E.readUtf8(window, field);
     } else if (field.id === ID.attachment.FILE_UID) {
-      out.uid = E.readUid(window, field);
+      uid = E.readUid(window, field);
     }
     return window;
   };
   const last = await eachChildIn(located, fileEl, held, visit, reach);
-  return last === null ? null : { file: out, window: last };
+  if (last === null) return null;
+  const file: Attachment = { fileName, mimeType, description, at, size, uid };
+  return { file, window: last };
 }
 
 /**

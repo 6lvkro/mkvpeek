@@ -32,6 +32,6 @@ export interface Container extends AsyncDisposal {
 
 /** Every track a container lists, and its Info. */
 export interface Listing {
-  tracks: Track[];
-  info: ContainerInfo;
+  readonly tracks: Track[];
+  readonly info: ContainerInfo;
 }

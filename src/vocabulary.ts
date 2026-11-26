@@ -1,32 +1,32 @@
 export interface Track {
-  type: TrackType;
+  readonly type: TrackType;
   /**
    * The position in the track list.
    *
    * The same count as ffmpeg's `0:N`.
    */
-  index: number;
+  readonly index: number;
   /** The container's TrackNumber. */
-  number: number;
+  readonly number: number;
   /** The TrackUID in hexadecimal, null where it is unstated. */
-  uid: string | null;
+  readonly uid: string | null;
   /** The Matroska CodecID, such as `S_TEXT/ASS`. */
-  codecId: string;
+  readonly codecId: string;
   /** As the track stored it, null where it states none. */
-  codecPrivate: Uint8Array | null;
+  readonly codecPrivate: Uint8Array | null;
   /**
    * Exactly what the container states, or the spec default `eng` where it states none.
    * Where {@linkcode languageIetf} is present, the spec says to follow it instead.
    */
-  language: string;
+  readonly language: string;
   /** Passed through as stated. */
-  languageIetf: string | null;
-  name: string | null;
-  flags: TrackFlags;
+  readonly languageIetf: string | null;
+  readonly name: string | null;
+  readonly flags: TrackFlags;
   /** Frame times already account for the largest CodecDelay any track states. */
-  codecDelayNs: number;
+  readonly codecDelayNs: number;
   /** The SimpleTags of every Tag whose last TagTrackUID in Targets is this track's, where ffprobe attaches them too. */
-  tags: TrackTag[];
+  readonly tags: TrackTag[];
 }
 
 export type TrackType =
@@ -45,41 +45,41 @@ export type TrackType =
  * the other five have no default.
  */
 export interface TrackFlags {
-  enabled: boolean;
-  default: boolean;
-  forced: boolean;
-  hearingImpaired: boolean | null;
-  visualImpaired: boolean | null;
-  textDescriptions: boolean | null;
-  original: boolean | null;
-  commentary: boolean | null;
+  readonly enabled: boolean;
+  readonly default: boolean;
+  readonly forced: boolean;
+  readonly hearingImpaired: boolean | null;
+  readonly visualImpaired: boolean | null;
+  readonly textDescriptions: boolean | null;
+  readonly original: boolean | null;
+  readonly commentary: boolean | null;
 }
 
 export interface ContainerInfo {
-  title: string | null;
-  muxingApp: string | null;
-  writingApp: string | null;
+  readonly title: string | null;
+  readonly muxingApp: string | null;
+  readonly writingApp: string | null;
   /** null where the container states none. */
-  durationMs: number | null;
+  readonly durationMs: number | null;
   /** Nanoseconds per tick, 1,000,000 where the container states none. */
-  timestampScale: number;
+  readonly timestampScale: number;
 }
 
 /** What an attached file states of itself, its bytes left unread. */
 export interface Attachment {
-  fileName: string | null;
-  mimeType: string | null;
-  description: string | null;
+  readonly fileName: string | null;
+  readonly mimeType: string | null;
+  readonly description: string | null;
   /** Where the file's bytes start in the container, for a read of `size` bytes; null where it holds none. */
-  at: number | null;
-  size: number;
+  readonly at: number | null;
+  readonly size: number;
   /** The FileUID in hexadecimal, as `Track.uid` is spelt. */
-  uid: string | null;
+  readonly uid: string | null;
 }
 
 export interface TrackTag {
-  name: string;
-  value: string;
+  readonly name: string;
+  readonly value: string;
 }
 
 /** A `Uint8Array` over an `ArrayBuffer` of its own. */
