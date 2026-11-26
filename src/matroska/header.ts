@@ -225,19 +225,20 @@ function placeSeeks(
 ): number[] {
   const seekHeads: number[] = [];
   let seeks = 0;
-  for (const seek of E.children(window, seekHead.body, seekHead.size)) {
+  for (const seek of E.childrenBeforeDamage(window, seekHead.body, seekHead.size)) {
     if (seek.id !== ID.seek.ENTRY) continue;
     seeks += 1;
     if (seeks > MAX_SEEKS) throw new E.GrammarError();
-    let id = 0;
-    let position = 0;
-    for (const field of E.children(window, seek.body, seek.size)) {
+    let id: number | null = null;
+    let position: number | null = null;
+    for (const field of E.childrenBeforeDamage(window, seek.body, seek.size)) {
       if (field.id === ID.seek.ID) {
         id = E.readUint(window, field);
       } else if (field.id === ID.seek.POSITION) {
         position = E.readUint(window, field);
       }
     }
+    if (id === null || position === null) continue;
     const at = segment.body + position;
     if (at >= window.fileSize) continue;
     if (id === ID.segment.SEEK_HEAD) {
@@ -358,13 +359,13 @@ function parseTimestampScale(window: Window, info: Element): number {
 function parseTrackTags(window: Window, tags: Element): Map<string, TrackTag[]> {
   const byUid = new Map<string, TrackTag[]>();
   let simpleCount = 0;
-  for (const tag of E.children(window, tags.body, tags.size)) {
+  for (const tag of E.childrenBeforeDamage(window, tags.body, tags.size)) {
     if (tag.id !== ID.tag.ENTRY) continue;
     let uid: string | null = null;
     const simpleTags: TrackTag[] = [];
-    for (const field of E.children(window, tag.body, tag.size)) {
+    for (const field of E.childrenBeforeDamage(window, tag.body, tag.size)) {
       if (field.id === ID.tag.TARGETS) {
-        for (const target of E.children(window, field.body, field.size)) {
+        for (const target of E.childrenBeforeDamage(window, field.body, field.size)) {
           if (target.id === ID.tag.TRACK_UID) {
             uid = E.readUid(window, target);
           }
@@ -389,7 +390,7 @@ function parseTrackTags(window: Window, tags: Element): Map<string, TrackTag[]> 
 function simpleTag(window: Window, { size, body }: Element): TrackTag {
   let name = "";
   let value = "";
-  for (const part of E.children(window, body, size)) {
+  for (const part of E.childrenBeforeDamage(window, body, size)) {
     if (part.id === ID.tag.NAME) {
       name = E.readUtf8(window, part);
     } else if (part.id === ID.tag.STRING) {

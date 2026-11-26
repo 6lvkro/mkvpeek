@@ -69,19 +69,20 @@ export const vintLengthAt = (window: Window, at: number): number => heldVintLeng
 export const sizeVintAt = (window: Window, at: number, length: number): number =>
   vintValue(window.bytes, at - window.at, length, "size");
 
+export function childrenBeforeDamage(
+  window: Window,
+  body: number,
+  size: number,
+): Generator<Element> {
+  return readChildren(window, body, size, "stop");
+}
+
 export function throwUnlessGrammar(error: unknown): void {
   if (!isGrammarError(error)) throw error;
 }
 
-export function* children(window: Window, body: number, size: number): Generator<Element> {
-  let at = body;
-  const end = body + size;
-  while (at < end) {
-    const el = readElement(window, at);
-    if (!decoded(el)) throw new GrammarError();
-    yield el;
-    at = el.next;
-  }
+export function children(window: Window, body: number, size: number): Generator<Element> {
+  return readChildren(window, body, size, "throw");
 }
 
 export function readElement(window: Window, at: number): Element | OpenElement | Unread {
@@ -177,6 +178,25 @@ const UTF8 = new TextDecoder("utf-8", KEEPS_BOM);
 const SCRATCH = elementCursor();
 
 const uintFits = (size: number): boolean => size <= MAX_VINT_BYTES;
+
+function* readChildren(
+  window: Window,
+  body: number,
+  size: number,
+  atDamage: "stop" | "throw",
+): Generator<Element> {
+  let at = body;
+  const end = body + size;
+  while (at < end) {
+    const el = readElement(window, at);
+    if (!decoded(el)) {
+      if (atDamage === "stop") return;
+      throw new GrammarError();
+    }
+    yield el;
+    at = el.next;
+  }
+}
 
 function heldVintLength(window: Window, at: number): number {
   const start = offsetOf(window, at, 1);
