@@ -84,10 +84,17 @@ export async function openSegment(
   if (fetchedTracks === null) throw new RefusalError("malformed");
 
   const parsed = parseTracks(fetchedTracks.window, fetchedTracks.element);
+  // Each track with the same UID hands out its own copy of the tag list,
+  // so the sum handed out is held to the same cap.
+  const handed = parsed.reduce(
+    (sum, { uid }) => sum + (uid === null ? 0 : (trackTags.get(uid)?.length ?? 0)),
+    0,
+  );
+  const tagsByUid = handed > MAX_SIMPLE_TAGS ? noTags : trackTags;
   const meant = async ({ typeCode, encodings, ...stated }: TrackEntry): Promise<OpenedTrack> => {
     const codecPrivate = await codecPrivateOf(stated.codecPrivate, encodings, inflate);
     const type = TYPE_BY_CODE.get(typeCode) ?? "unknown";
-    const tags = stated.uid === null ? [] : (trackTags.get(stated.uid) ?? []);
+    const tags = stated.uid === null ? [] : (tagsByUid.get(stated.uid) ?? []);
     // Written back where it was spread, so the keys keep the order Track states them in.
     const track = { type, ...stated, codecPrivate, tags };
     return { track, undo: undoFor(encodings, FRAMES_SCOPE, inflate) };
@@ -129,6 +136,13 @@ interface Placed {
 const DEFAULT_TIMESTAMP_SCALE = 1_000_000;
 
 const NS_PER_MS = 1_000_000;
+
+// The same as ffmpeg's default cap on the streams it takes from one file (max_streams).
+const MAX_TRACK_ENTRIES = 1000;
+
+const MAX_SIMPLE_TAGS = 2 ** 16;
+
+const MAX_SEEKS = 4096;
 
 const TYPE_BY_CODE: ReadonlyMap<number, TrackType> = new Map([
   [1, "video"],
@@ -226,8 +240,11 @@ function placeSeeks(
   offsets: Map<number, number>,
 ): number[] {
   const seekHeads: number[] = [];
+  let seeks = 0;
   for (const seek of E.children(window, seekHead.body, seekHead.size)) {
     if (seek.id !== ID.seek.ENTRY) continue;
+    seeks += 1;
+    if (seeks > MAX_SEEKS) throw new E.GrammarError();
     let id = 0;
     let position = 0;
     for (const field of E.children(window, seek.body, seek.size)) {
@@ -253,6 +270,7 @@ function parseTracks(window: Window, tracks: Element): TrackEntry[] {
   let index = 0;
   for (const entryEl of E.children(window, tracks.body, tracks.size)) {
     if (entryEl.id !== ID.track.ENTRY) continue;
+    if (entries.length === MAX_TRACK_ENTRIES) throw new E.GrammarError();
     const entry: TrackEntry = {
       index: index++,
       number: -1,
@@ -357,6 +375,7 @@ function parseTimestampScale(window: Window, info: Element): number {
 
 function parseTrackTags(window: Window, tags: Element): Map<string, TrackTag[]> {
   const byUid = new Map<string, TrackTag[]>();
+  let simpleCount = 0;
   for (const tag of E.children(window, tags.body, tags.size)) {
     if (tag.id !== ID.tag.ENTRY) continue;
     let uid: string | null = null;
@@ -369,6 +388,8 @@ function parseTrackTags(window: Window, tags: Element): Map<string, TrackTag[]> 
           }
         }
       } else if (field.id === ID.tag.SIMPLE) {
+        simpleCount += 1;
+        if (simpleCount > MAX_SIMPLE_TAGS) throw new E.GrammarError();
         simpleTags.push(simpleTag(window, field));
       }
     }

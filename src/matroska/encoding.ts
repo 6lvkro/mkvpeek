@@ -27,6 +27,7 @@ export function encodingsIn(window: Window, list: Element): ContentEncoding[] | 
     const encodings: ContentEncoding[] = [];
     for (const el of E.children(window, list.body, list.size)) {
       if (el.id === ID.contentEncoding.ENCODING) {
+        if (encodings.length === MAX_CONTENT_ENCODINGS) throw new E.GrammarError();
         encodings.push(encodingOf(window, el));
       }
     }
@@ -73,6 +74,8 @@ export function undoFor(
 }
 
 const ZLIB_ALGO = 0;
+
+const MAX_CONTENT_ENCODINGS = 16;
 
 const HEADER_STRIPPING_ALGO = 3;
 
