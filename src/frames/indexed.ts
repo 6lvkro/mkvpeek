@@ -1,7 +1,7 @@
 import { isGrammarError, type Window } from "../ebml.js";
 import { stopIfAborted, type Watch } from "../io/abort.js";
 import { gathered } from "../io/lanes.js";
-import { available, type IndexFetch, type Range, type SizedSource } from "../io/source.js";
+import { available, type ByteRange, type IndexFetch, type SizedSource } from "../io/source.js";
 import { coalesceAcross, fetchSpans, holds, StoneIndex, WindowIndex } from "../io/windows.js";
 import { plainFrame, undoneFrame } from "../matroska/block.js";
 import { CLUSTER_PROBE_BYTES } from "../matroska/chain.js";
@@ -74,7 +74,7 @@ export async function* framesByIndex(
 
 interface PlannedRound {
   slice: PlannedCue[];
-  spans: Range[];
+  spans: ByteRange[];
   bytes: number;
 }
 
@@ -95,7 +95,7 @@ interface RoundInvariants {
 interface ProbedRound extends FetchedGroup {
   located: (LocatedBlock | null)[];
   /** Each cue's block bytes the probes left unbought. */
-  tails: (Range | null)[];
+  tails: (ByteRange | null)[];
 }
 
 interface FetchedGroup {
@@ -120,14 +120,14 @@ const GROUP_BYTES = 2 * 1024 ** 2;
 const NO_STONES = new StoneIndex([]);
 
 /** A range that crosses the head's edge is kept whole, since split there its element would lie in no window. */
-const unheld = (ranges: readonly Range[], head: Window): Range[] =>
+const unheld = (ranges: readonly ByteRange[], head: Window): ByteRange[] =>
   ranges.flatMap((range) => {
     const length = available(range.at, range.length, head.fileSize);
     if (length === 0 || holds(head, range.at, length)) return [];
     return [{ at: range.at, length }];
   });
 
-const bytesOf = (spans: readonly Range[]): number =>
+const bytesOf = (spans: readonly ByteRange[]): number =>
   spans.reduce((sum, span) => sum + span.length, 0);
 
 function planFrames(byTrack: CueIndex, claims: ClaimsByNumber, strict: boolean): PlannedCue[] {
@@ -226,7 +226,7 @@ async function probeRound(
   const heads = unheldHeads(blockWindows, clusters);
   const probes = planProbes(heads);
   const leading = leadingTails(timed, tails, GROUP_BYTES);
-  const riding = leading.map((at) => tails[at] as Range);
+  const riding = leading.map((at) => tails[at] as ByteRange);
   const toProbe = [...probes, ...riding];
   const { windows, unplannedBytes } = await buy(invariants, toProbe, blockWindows, signal);
   for (const at of leading) {
@@ -288,7 +288,11 @@ function unheldHeads(windows: WindowIndex, clusters: Iterable<number>): number[]
 }
 
 /** Where the leading timed cues' tails fit the budget, as those need no probe and so ride with the probes. */
-function leadingTails(timed: Timed, tails: readonly (Range | null)[], budget: number): number[] {
+function leadingTails(
+  timed: Timed,
+  tails: readonly (ByteRange | null)[],
+  budget: number,
+): number[] {
   const leading: number[] = [];
   let bytes = 0;
   for (let at = 0; at < timed.length && timed[at] !== undefined; at += 1) {
@@ -302,7 +306,7 @@ function leadingTails(timed: Timed, tails: readonly (Range | null)[], budget: nu
 }
 
 /** Runs of cues whose blocks lack at most the budget between them, or one cue that alone lacks more. */
-function* groupsOf(tails: readonly (Range | null)[], budget: number): Generator<Group> {
+function* groupsOf(tails: readonly (ByteRange | null)[], budget: number): Generator<Group> {
   let from = 0;
   let bytes = 0;
   for (let at = 0; at < tails.length; at += 1) {
@@ -319,7 +323,7 @@ function* groupsOf(tails: readonly (Range | null)[], budget: number): Generator<
 
 async function buy(
   { sized, knobs, head }: RoundInvariants,
-  ranges: readonly Range[],
+  ranges: readonly ByteRange[],
   under: WindowIndex,
   signal: AbortSignal,
 ): Promise<FetchedGroup> {

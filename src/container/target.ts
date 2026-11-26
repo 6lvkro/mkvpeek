@@ -41,8 +41,7 @@ function guarded(source: Source): LeasedSource {
     fileSize = answer as number;
     return fileSize;
   };
-  const read: Source["read"] = async (at, length, into, signal) => {
-    const answer: unknown = await fromSource(() => source.read(at, length, into, signal));
+  const held = (answer: unknown, at: number, length: number) => {
     if (!ArrayBuffer.isView(answer) || (answer as Uint8Array).BYTES_PER_ELEMENT !== 1) {
       throw sourceFailed("answered a read with something other than bytes");
     }
@@ -50,14 +49,27 @@ function guarded(source: Source): LeasedSource {
       throw sourceFailed("answered a read short of the bytes its size holds there");
     }
     // Held as a plain Uint8Array, since what is kept from a window is sliced out of it and a Buffer's slice is a view.
-    const held = new Uint8Array(answer.buffer, answer.byteOffset, answer.byteLength);
+    const view = new Uint8Array(answer.buffer, answer.byteOffset, answer.byteLength);
     const { buffer } = answer;
     const resizable = "resizable" in buffer && buffer.resizable === true;
-    return buffer instanceof ArrayBuffer && !resizable ? held : held.slice();
+    return buffer instanceof ArrayBuffer && !resizable ? view : view.slice();
+  };
+  const read: Source["read"] = async (at, length, into, signal) => {
+    const answer: unknown = await fromSource(() => source.read(at, length, into, signal));
+    return held(answer, at, length);
+  };
+  const readRanges: Source["readRanges"] = async (ranges, signal) => {
+    const answer: unknown = await fromSource(() => source.readRanges?.(ranges, signal) ?? null);
+    if (answer === null) return null;
+    if (!Array.isArray(answer) || answer.length !== ranges.length) {
+      throw sourceFailed("answered a read of ranges with other than one view for each");
+    }
+    return ranges.map(({ at, length }, k) => held(answer[k], at, length));
   };
   return {
     size,
     read,
+    ...(source.readRanges === undefined ? {} : { readRanges }),
     // Read on every ask, so that a source that settles late still says its own trip.
     get trip() {
       const { trip } = source;

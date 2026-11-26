@@ -4,9 +4,9 @@ import { stopIfAborted } from "./abort.js";
 import { inParallel } from "./lanes.js";
 import {
   available,
+  type ByteRange,
   type IndexFetch,
   LARGE_READ_BYTES,
-  type Range,
   type SizedSource,
   type Source,
 } from "./source.js";
@@ -64,13 +64,13 @@ export class WindowIndex {
 }
 
 export class StoneIndex {
-  readonly #sorted: readonly Range[];
+  readonly #sorted: readonly ByteRange[];
 
-  constructor(stones: readonly Range[]) {
+  constructor(stones: readonly ByteRange[]) {
     this.#sorted = [...stones].sort(byAt);
   }
 
-  within(from: number, to: number): readonly Range[] {
+  within(from: number, to: number): readonly ByteRange[] {
     const low = firstAtOrAfter(this.#sorted, from);
     const high = firstAtOrAfter(this.#sorted, to + 1);
     return this.#sorted.slice(low, high);
@@ -110,27 +110,37 @@ export function holds(window: Window, at: number, length: number): boolean {
 
 export async function fetchSpans(
   sized: SizedSource,
-  spans: readonly Range[],
+  spans: readonly ByteRange[],
   concurrency: number,
   signal?: AbortSignal,
 ): Promise<Window[]> {
-  const windowFor = (span: Range) => windowAt(sized, span.at, span.length, signal);
-  return inParallel(spans, concurrency, windowFor, signal);
+  const windowFor = (span: ByteRange) => windowAt(sized, span.at, span.length, signal);
+  if (sized.source.readRanges === undefined || spans.length < 2) {
+    return inParallel(spans, concurrency, windowFor, signal);
+  }
+  const batches = requestsOf(spans);
+  const windowsFor = (batch: readonly ByteRange[]) => windowsAt(sized, batch, signal);
+  const batched = await inParallel(batches, concurrency, windowsFor, signal);
+  const missed = batches.filter((_, k) => batched[k] === null).flat();
+  const refetched = await inParallel(missed, concurrency, windowFor, signal);
+  const byAt = new Map(refetched.map((window) => [window.at, window]));
+  const placed = (batch: readonly ByteRange[]) => batch.map((span) => byAt.get(span.at) as Window);
+  return batched.flatMap((windows, k) => windows ?? placed(batches[k] as ByteRange[]));
 }
 
 /** The spans that read every wanted range, letting a stone close the hole between two of them. */
 export function coalesceAcross(
-  wanted: readonly Range[],
+  wanted: readonly ByteRange[],
   stones: StoneIndex,
   knobs: Pick<IndexFetch, "gapBytes">,
-): Range[] {
+): ByteRange[] {
   const from = wanted.reduce((least, range) => Math.min(least, range.at), Number.POSITIVE_INFINITY);
-  const furthest = (most: number, range: Range) => Math.max(most, range.at + range.length);
+  const furthest = (most: number, range: ByteRange) => Math.max(most, range.at + range.length);
   const to = wanted.reduce(furthest, Number.NEGATIVE_INFINITY) + knobs.gapBytes;
   const near = stones.within(from, to);
   const wantedByAt = [...wanted].sort(byAt);
   const marked = mergedByAt(wantedByAt, near);
-  const spans: Range[] = [];
+  const spans: ByteRange[] = [];
   for (const group of coalesced(marked, knobs.gapBytes)) {
     const first = group.findIndex(({ isWanted }) => isWanted);
     if (first < 0) continue;
@@ -173,7 +183,6 @@ export function windowPool(slotBytes: number, slots: number): WindowPool {
   return { borrow };
 }
 
-/** The one place a `Source` is read. */
 export async function windowAt(
   { source, fileSize }: SizedSource,
   at: number,
@@ -187,20 +196,44 @@ export async function windowAt(
 }
 
 interface MarkedRange {
-  range: Range;
+  range: ByteRange;
   isWanted: boolean;
 }
 
 const MAX_SPAN_BYTES = 4 * 1024 ** 2;
 
-const byAt = (a: Range, b: Range): number => a.at - b.at;
+// A range takes some 20 bytes of the Range header,
+// so these stay within the 8 KB that nginx and Apache allow a header line.
+const RANGES_PER_REQUEST = 64;
 
-function firstAtOrAfter(sorted: readonly Range[], at: number): number {
+const byAt = (a: ByteRange, b: ByteRange): number => a.at - b.at;
+
+async function windowsAt(
+  sized: SizedSource,
+  spans: readonly ByteRange[],
+  signal: AbortSignal | undefined,
+): Promise<Window[] | null> {
+  stopIfAborted(signal);
+  const answers = (await sized.source.readRanges?.(spans, signal)) ?? null;
+  if (answers === null) return null;
+  const { fileSize } = sized;
+  return spans.map((span, k) => ({ at: span.at, bytes: answers[k] as Uint8Array, fileSize }));
+}
+
+function requestsOf(spans: readonly ByteRange[]): ByteRange[][] {
+  const batches: ByteRange[][] = [];
+  for (let at = 0; at < spans.length; at += RANGES_PER_REQUEST) {
+    batches.push(spans.slice(at, at + RANGES_PER_REQUEST));
+  }
+  return batches;
+}
+
+function firstAtOrAfter(sorted: readonly ByteRange[], at: number): number {
   let low = 0;
   let high = sorted.length;
   while (low < high) {
     const mid = (low + high) >>> 1;
-    if ((sorted[mid] as Range).at < at) {
+    if ((sorted[mid] as ByteRange).at < at) {
       low = mid + 1;
     } else {
       high = mid;
@@ -209,7 +242,7 @@ function firstAtOrAfter(sorted: readonly Range[], at: number): number {
   return low;
 }
 
-function mergedByAt(wanted: readonly Range[], stones: readonly Range[]): MarkedRange[] {
+function mergedByAt(wanted: readonly ByteRange[], stones: readonly ByteRange[]): MarkedRange[] {
   const marked: MarkedRange[] = [];
   let w = 0;
   let s = 0;
@@ -220,7 +253,7 @@ function mergedByAt(wanted: readonly Range[], stones: readonly Range[]): MarkedR
       marked.push({ range, isWanted: true });
       w += 1;
     } else {
-      marked.push({ range: stone as Range, isWanted: false });
+      marked.push({ range: stone as ByteRange, isWanted: false });
       s += 1;
     }
   }

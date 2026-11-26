@@ -22,6 +22,13 @@ export interface Source {
    * @param signal The signal of the read that asks, for a source that can cut a read in flight.
    */
   read(at: number, length: number, into?: Uint8Array, signal?: AbortSignal): Promise<Uint8Array>;
+  /**
+   * Reads several ranges at once, returning for each, in order, the bytes {@linkcode read} would answer.
+   *
+   * It answers null when they cannot be read at once,
+   * and the reader then asks {@linkcode read} for each range.
+   */
+  readRanges?(ranges: readonly ByteRange[], signal?: AbortSignal): Promise<Uint8Array[] | null>;
   /** @defaultValue "remote" */
   trip?: Trip;
 }
@@ -37,7 +44,7 @@ export interface Source {
  */
 export type Trip = "local" | "mount" | "remote";
 
-export interface Range {
+export interface ByteRange {
   at: number;
   length: number;
 }

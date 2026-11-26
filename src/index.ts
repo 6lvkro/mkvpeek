@@ -15,7 +15,7 @@ export type { BlobOptions } from "./io/blob.js";
 export { blobSource } from "./io/blob.js";
 export type { UrlOptions } from "./io/http.js";
 export { urlSource } from "./io/http.js";
-export type { Source, Trip } from "./io/source.js";
+export type { ByteRange, Source, Trip } from "./io/source.js";
 export type { SubtitleFile, SubtitleFormat, SubtitlePiece } from "./subtitle/contract.js";
 export type { SubtitleOptions } from "./subtitle/write.js";
 export {

@@ -1,6 +1,6 @@
 import type { Element, Window } from "../ebml.js";
 import * as E from "../ebml.js";
-import type { Range } from "../io/source.js";
+import type { ByteRange } from "../io/source.js";
 import type { WindowIndex } from "../io/windows.js";
 import {
   FRAME_IDS,
@@ -29,16 +29,16 @@ export function readLocatedFrame(
   return typeof stored === "string" ? null : stored;
 }
 
-export function planBlockRanges(points: readonly CuePosition[]): Range[] {
-  const ranges: Range[] = [];
+export function planBlockRanges(points: readonly CuePosition[]): ByteRange[] {
+  const ranges: ByteRange[] = [];
   for (const { clusterPos, relPos } of points) {
     ranges.push({ at: clusterPos + relPos, length: CUE_RANGE_BYTES });
   }
   return ranges;
 }
 
-export function planProbes(clusters: Iterable<number>): Range[] {
-  const ranges: Range[] = [];
+export function planProbes(clusters: Iterable<number>): ByteRange[] {
+  const ranges: ByteRange[] = [];
   for (const at of clusters) {
     ranges.push({ at, length: CLUSTER_PROBE_BYTES });
   }
@@ -48,7 +48,7 @@ export function planProbes(clusters: Iterable<number>): Range[] {
 export function blockShortfall(
   windows: WindowIndex,
   { blockAt, outer }: LocatedBlock,
-): Range | null {
+): ByteRange | null {
   return windows.find(blockAt, outer.next - blockAt) === null
     ? { at: blockAt, length: outer.next - blockAt }
     : null;

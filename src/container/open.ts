@@ -157,7 +157,16 @@ async function leased(
     const reading = source.read(...args);
     return untilAborted(reading, link.signal);
   };
-  const opening = { ...source, size, read };
+  const readRanges: Source["readRanges"] = (...args) => {
+    const reading = source.readRanges?.(...args) ?? Promise.resolve(null);
+    return untilAborted(reading, link.signal);
+  };
+  const opening = {
+    ...source,
+    size,
+    read,
+    ...(source.readRanges === undefined ? {} : { readRanges }),
+  };
   try {
     const opened = await openSegment(opening, inflate, link.signal);
     const info = await readInfo(opened, link.signal);
@@ -184,7 +193,9 @@ function withPendingCalls(source: Source, pending: Set<Promise<unknown>>): Sourc
   };
   const size: Source["size"] = (...args) => tracked(source.size(...args));
   const read: Source["read"] = (...args) => tracked(source.read(...args));
-  return { ...source, size, read };
+  const readRanges: Source["readRanges"] = (...args) =>
+    tracked(source.readRanges?.(...args) ?? Promise.resolve(null));
+  return { ...source, size, read, ...(source.readRanges === undefined ? {} : { readRanges }) };
 }
 
 function handedOut({ track }: OpenedTrack): Track {

@@ -2,7 +2,7 @@ import type { Element, OpenElement, Window } from "../ebml.js";
 import * as E from "../ebml.js";
 import { linkedSignal, stopIfAborted, type Watch } from "../io/abort.js";
 import { HaltableQueue, joinOrAbort } from "../io/lanes.js";
-import type { Range, SizedSource, WalkFetch } from "../io/source.js";
+import type { ByteRange, SizedSource, WalkFetch } from "../io/source.js";
 import { heldOrRead, holds, type Loaned, type WindowPool, windowPool } from "../io/windows.js";
 import { RefusalError } from "../vocabulary.js";
 import {
@@ -230,7 +230,7 @@ interface Loans {
 
 /** Hands back the windows bought for one block by range. Those a resumed read can no longer ask for are dropped. */
 class BoughtWindows implements WindowFinder {
-  readonly missed: Range = { at: 0, length: 0 };
+  readonly missed: ByteRange = { at: 0, length: 0 };
   #bought: Window[] = [];
 
   find(at: number, length: number): Window | null {
