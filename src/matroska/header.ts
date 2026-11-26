@@ -238,7 +238,7 @@ function placeSeeks(
     if (at >= window.fileSize) continue;
     if (id === ID.segment.SEEK_HEAD) {
       seekHeads.push(at);
-    } else if (id !== ID.segment.CLUSTER && !offsets.has(id)) {
+    } else if (!offsets.has(id)) {
       offsets.set(id, at);
     }
   }
