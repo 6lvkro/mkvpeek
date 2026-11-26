@@ -2,7 +2,8 @@ import { disposable } from "../disposal.js";
 import { claimFor } from "../frames/claim.js";
 import type { Frame, FrameOptions } from "../frames/contract.js";
 import type { Bought, FrameFile } from "../frames/file.js";
-import { framesOf } from "../frames/read.js";
+import { frameBatchesOf, framesOf } from "../frames/read.js";
+import { BATCH_READS, type BatchRead } from "../frames/seam.js";
 import { timelineOf } from "../frames/timeline.js";
 import { settledFrameOptions } from "../frames/tuning.js";
 import {
@@ -24,7 +25,13 @@ import {
   readInfo,
 } from "../matroska/header.js";
 import { refusalOf } from "../refusal.js";
-import type { Abortable, Attachment, ContainerInfo, Track } from "../vocabulary.js";
+import {
+  type Abortable,
+  type Attachment,
+  type ContainerInfo,
+  RefusalError,
+  type Track,
+} from "../vocabulary.js";
 import type { Container, Listing } from "./contract.js";
 import { leaseOf, type Opener, type Target, type TargetLease } from "./target.js";
 
@@ -101,6 +108,19 @@ class LeasedContainer implements Container {
     const closing = this.#closing.signal;
     this.#file = fileOf(held, info, closing);
     this.#attachments = sharedAndKept((signal) => readAttachments(held, signal), closing);
+    const batchRead: BatchRead = (tracks, options) => {
+      const openedTracks = openedTracksOf(this.#file, tracks);
+      const settled = settledFrameOptions(options, this.#lease.source.trip);
+      const closing = this.#closing.signal;
+      const batches = frameBatchesOf(this.#file, openedTracks, settled, closing);
+      const cancelIfStopped = () => {
+        if (abortReason(settled.signal) !== null || abortReason(closing) !== null) {
+          throw new RefusalError("cancelled");
+        }
+      };
+      return { batches, cancelIfStopped };
+    };
+    BATCH_READS.set(this, batchRead);
     disposable(this, () => this.close());
   }
 

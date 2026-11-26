@@ -1,5 +1,6 @@
 import type { Container } from "../container/contract.js";
 import type { Frame, FrameOptions } from "../frames/contract.js";
+import { BATCH_READS } from "../frames/seam.js";
 import type { Bytes, Track } from "../vocabulary.js";
 import type { SubtitleFile, SubtitleFormat, SubtitlePiece } from "./contract.js";
 import { type Assembler, Spool } from "./spool.js";
@@ -162,8 +163,14 @@ function piecesOf(
 ): AsyncGenerator<SubtitlePiece> {
   const drafts = chosen(container, options).map(({ track, assembly }) => draftOf(track, assembly));
   const tracks = drafts.map(({ track }) => track);
+  const read = BATCH_READS.get(container);
+  if (read !== undefined) {
+    const { batches, cancelIfStopped } = read(tracks, options);
+    return pieced(drafts, batches, pieceBytes, cancelIfStopped);
+  }
   const frames = container.frames(tracks, options);
-  return pieced(drafts, frames, pieceBytes);
+  const batches = oneByOne(frames);
+  return pieced(drafts, batches, pieceBytes);
 }
 
 function chosen(container: Container, options: SubtitleOptions): Chosen[] {
@@ -221,27 +228,39 @@ function substationAssembly(track: Track): Assembly | null {
 }
 
 async function* streamed(draft: Draft, frames: AsyncIterable<Frame>): AsyncGenerator<Bytes> {
-  for await (const piece of pieced([draft], frames, PIECE_BYTES)) yield piece.bytes;
+  const batches = oneByOne(frames);
+  for await (const piece of pieced([draft], batches, PIECE_BYTES)) yield piece.bytes;
 }
 
 async function* pieced(
   drafts: readonly Draft[],
-  frames: AsyncIterable<Frame>,
+  batches: AsyncIterable<readonly Frame[]>,
   pieceBytes: number,
+  cancelIfStopped?: () => void,
 ): AsyncGenerator<SubtitlePiece> {
   const route = routed(drafts);
   const handed = new Set<Draft>();
-  for await (const frame of frames) {
-    const draft = route(frame);
-    if (draft === null || draft.out.waiting < pieceBytes) continue;
-    handed.add(draft);
-    yield pieceOf(draft);
+  for await (const batch of batches) {
+    for (const frame of batch) {
+      const draft = route(frame);
+      if (draft === null || draft.out.waiting < pieceBytes) continue;
+      handed.add(draft);
+      yield pieceOf(draft);
+      cancelIfStopped?.();
+    }
   }
   for (const draft of drafts) {
     draft.assembler.end?.();
     // A track that handed over nothing still comes out as one empty piece.
-    if (draft.out.waiting > 0 || !handed.has(draft)) yield pieceOf(draft);
+    if (draft.out.waiting > 0 || !handed.has(draft)) {
+      yield pieceOf(draft);
+      cancelIfStopped?.();
+    }
   }
+}
+
+async function* oneByOne(frames: AsyncIterable<Frame>): AsyncGenerator<readonly Frame[]> {
+  for await (const frame of frames) yield [frame];
 }
 
 function routed(drafts: readonly Draft[]): (frame: Frame) => Draft | null {

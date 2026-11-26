@@ -38,6 +38,28 @@ export async function* framesOf(
   }
 }
 
+export async function* frameBatchesOf(
+  file: FrameFile,
+  openedTracks: readonly OpenedTrack[],
+  settled: SettledFrameOptions,
+  closing: AbortSignal,
+): AsyncGenerator<readonly Frame[]> {
+  const { signal, unlink } = linkedSignal(settled.signal, closing);
+  try {
+    stopIfAborted(signal);
+    if (openedTracks.length === 0) return;
+    const claims = claimsOf(openedTracks);
+    for await (const batch of batchesOf(file, claims, settled, signal)) {
+      stopIfAborted(signal);
+      yield batch;
+    }
+  } catch (error) {
+    throw refusalOf(error, signal) ?? error;
+  } finally {
+    unlink();
+  }
+}
+
 const WALK_TAKES_OVER: ReadonlySet<RefusalCode> = new Set(["unreadable", "source-failed"]);
 
 async function* batchesOf(
