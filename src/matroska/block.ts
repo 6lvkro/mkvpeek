@@ -14,6 +14,7 @@ export interface BlockFrame {
   startTicks: number;
   durationTicks: number | null;
   payload: Uint8Array;
+  additional: Uint8Array | null;
 }
 
 export interface StoredFrame {
@@ -21,6 +22,7 @@ export interface StoredFrame {
   startTicks: number;
   durationTicks: number | null;
   stored: Uint8Array;
+  additional: Uint8Array | null;
   undo: Undo | null;
 }
 
@@ -40,20 +42,26 @@ export class GroupScan {
   blockBody = -1;
   blockSize = 0;
   durationTicks: number | null = null;
+  additionsBody = -1;
+  additionsSize = 0;
 
   restart(): this {
     this.next = -1;
     this.blockBody = -1;
     this.blockSize = 0;
     this.durationTicks = null;
+    this.additionsBody = -1;
+    this.additionsSize = 0;
     return this;
   }
 
   mayAsk(window: Window): boolean {
     const reach = E.reachOf(window);
     if (reach > this.next) return true;
-    const blockEnd = this.blockBody + this.blockSize;
-    return this.blockBody >= 0 && window.at < blockEnd && reach > this.blockBody;
+    return (
+      overlaps(window, this.blockBody, this.blockSize) ||
+      overlaps(window, this.additionsBody, this.additionsSize)
+    );
   }
 }
 
@@ -79,6 +87,8 @@ export function readBlockFrame(
   let body = outer.body;
   let size = outer.size;
   let durationTicks: number | null = null;
+  let additionsBody = -1;
+  let additionsSize = 0;
   if (outer.id === ID.cluster.BLOCK_GROUP) {
     if (scan.next < 0) {
       const probeBytes = Math.min(outer.size, BLOCK_GROUP_PROBE_BYTES);
@@ -99,6 +109,9 @@ export function readBlockFrame(
         window = covering(window, held, field.body, field.size, finder);
         if (window === null) return "short";
         scan.durationTicks = E.readUintAt(window, field.body, field.size);
+      } else if (field.id === ID.blockGroup.BLOCK_ADDITIONS) {
+        scan.additionsBody = field.body;
+        scan.additionsSize = field.size;
       }
       scan.next = field.next;
     }
@@ -106,6 +119,8 @@ export function readBlockFrame(
     body = scan.blockBody;
     size = scan.blockSize;
     durationTicks = scan.durationTicks;
+    additionsBody = scan.additionsBody;
+    additionsSize = scan.additionsSize;
   }
   const headNeed = headBytes(size);
   window = covering(window, held, body, headNeed, finder);
@@ -120,30 +135,38 @@ export function readBlockFrame(
   const payload = covering(window, held, payloadAt, payloadSize, finder);
   if (payload === null) return "short";
   const stored = E.readBytes(payload, payloadAt, payloadSize);
+  let additional: Uint8Array | null = null;
+  if (additionsBody >= 0) {
+    const additions = covering(payload, held, additionsBody, additionsSize, finder);
+    if (additions === null) return "short";
+    additional = firstAdditional(additions, additionsBody, additionsSize);
+  }
   const startTicks = clusterTicks + relTicksAt(window.bytes, start);
-  return { trackNumber, startTicks, durationTicks, stored, undo: claim.undo };
+  return { trackNumber, startTicks, durationTicks, stored, additional, undo: claim.undo };
 }
 
 export function plainFrame(frame: StoredFrame): BlockFrame {
-  const { trackNumber, startTicks, durationTicks, stored } = frame;
+  const { trackNumber, startTicks, durationTicks, stored, additional } = frame;
   const payload = stored.slice();
-  return { trackNumber, startTicks, durationTicks, payload };
+  return { trackNumber, startTicks, durationTicks, payload, additional };
 }
 
 export async function undoneFrame(
   frame: StoredFrame,
   undo: Undo,
 ): Promise<BlockFrame | BlockRefusal> {
-  const { trackNumber, startTicks, durationTicks, stored } = frame;
-  const undoing = undo(stored);
+  const { trackNumber, startTicks, durationTicks, stored, additional } = frame;
+  // mkvmerge applies the track's compression to BlockAdditional too.
+  const undoing = Promise.all([undo(stored), additional === null ? null : undo(additional)]);
   let payload: Uint8Array;
+  let undone: Uint8Array | null;
   try {
-    payload = await undoing;
+    [payload, undone] = await undoing;
   } catch {
     // An inflation past the bound and bytes after the stream are refused too, so a broken spec is not told apart.
     return "unreadable";
   }
-  return { trackNumber, startTicks, durationTicks, payload };
+  return { trackNumber, startTicks, durationTicks, payload, additional: undone };
 }
 
 export function relTicksIfTrack(
@@ -206,6 +229,27 @@ function readTrackNumber(window: Window, body: number, size: number): boolean {
   HEAD.trackNumber = E.sizeVintAt(window, body, numberBytes);
   HEAD.numberBytes = numberBytes;
   return true;
+}
+
+function firstAdditional(window: Window, body: number, size: number): Uint8Array | null {
+  for (const more of E.children(window, body, size)) {
+    if (more.id !== ID.blockMore.ENTRY) continue;
+    let addId = 1;
+    let bytes: Uint8Array | null = null;
+    for (const field of E.children(window, more.body, more.size)) {
+      if (field.id === ID.blockMore.ADD_ID) {
+        addId = E.readUint(window, field);
+      } else if (field.id === ID.blockMore.ADDITIONAL) {
+        bytes = E.readBytes(window, field.body, field.size).slice();
+      }
+    }
+    if (addId === 1 && bytes !== null) return bytes;
+  }
+  return null;
+}
+
+function overlaps(window: Window, at: number, size: number): boolean {
+  return at >= 0 && window.at < at + size && E.reachOf(window) > at;
 }
 
 function covering(

@@ -6,7 +6,7 @@ import { type Assembler, Spool } from "./spool.js";
 import { startSrt } from "./srt.js";
 import { startSubstation, substationScript } from "./substation.js";
 import { startSup } from "./sup.js";
-import { startVtt } from "./vtt.js";
+import { startMatroskaVtt, startVtt } from "./vtt.js";
 
 export interface SubtitleOptions extends FrameOptions {
   /**
@@ -28,9 +28,10 @@ export interface SubtitleOptions extends FrameOptions {
 }
 
 /**
- * The format `subtitleFile` writes a track in, one of ASS, SSA, SubRip, WebM's WebVTT, or a PGS track's .sup.
+ * The format `subtitleFile` writes a track in,
+ * one of ASS, SSA, SubRip, WebVTT (WebM's or mkvmerge's `S_TEXT/WEBVTT`), or a PGS track's .sup.
  *
- * Null for any other track, such as VobSub, the `S_TEXT/WEBVTT` mkvmerge writes, a codec it does not know,
+ * Null for any other track, such as VobSub, a codec it does not know,
  * or a SubStation track whose `codecPrivate` is null.
  */
 export function subtitleFormat(track: Track): SubtitleFormat | null {
@@ -197,6 +198,8 @@ function assemblyOf(track: Track): Assembly | null {
     case "D_WEBVTT/SUBTITLES":
     case "D_WEBVTT/CAPTIONS":
       return { format: "vtt", start: startVtt };
+    case "S_TEXT/WEBVTT":
+      return { format: "vtt", start: (out) => startMatroskaVtt(track.codecPrivate, out) };
     case "S_HDMV/PGS":
       return { format: "sup", start: startSup };
     default:

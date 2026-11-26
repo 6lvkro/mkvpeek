@@ -8,13 +8,19 @@ export interface Timeline {
   zeroTicks: number;
 }
 
-export const frameOn = (frame: BlockFrame, trackIndex: number, timeline: Timeline): Frame => ({
-  trackIndex,
-  startMs: msOfTicks(frame.startTicks - timeline.zeroTicks, timeline.nsPerTick),
-  durationMs:
-    frame.durationTicks === null ? null : msOfTicks(frame.durationTicks, timeline.nsPerTick),
-  data: frame.payload,
-});
+export function frameOn(frame: BlockFrame, trackIndex: number, timeline: Timeline): Frame {
+  const out: Frame = {
+    trackIndex,
+    startMs: msOfTicks(frame.startTicks - timeline.zeroTicks, timeline.nsPerTick),
+    durationMs:
+      frame.durationTicks === null ? null : msOfTicks(frame.durationTicks, timeline.nsPerTick),
+    data: frame.payload,
+  };
+  if (frame.additional !== null) {
+    out.additional = frame.additional;
+  }
+  return out;
+}
 
 export async function timelineOf(
   openedTracks: readonly OpenedTrack[],

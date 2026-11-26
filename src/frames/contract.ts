@@ -9,6 +9,11 @@ export interface Frame {
   durationMs: number | null;
   /** What the track stored, with its ContentEncodings undone, in a buffer of its own. */
   data: Uint8Array;
+  /**
+   * What the block adds as BlockAddID 1,
+   * where the WebVTT cues mkvmerge writes keep their settings, identifier and comments.
+   */
+  additional?: Uint8Array;
 }
 
 /**

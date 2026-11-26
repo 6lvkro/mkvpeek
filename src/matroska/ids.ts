@@ -91,5 +91,11 @@ export const ID = {
   blockGroup: {
     BLOCK: 0xa1,
     BLOCK_DURATION: 0x9b,
+    BLOCK_ADDITIONS: 0x75a1,
+  },
+  blockMore: {
+    ENTRY: 0xa6,
+    ADD_ID: 0xee,
+    ADDITIONAL: 0xa5,
   },
 } as const;
