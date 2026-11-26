@@ -6,9 +6,8 @@
 
 import type { Container, Listing } from "../container/contract.js";
 import { openWith, type Platform, peekWith } from "../container/open.js";
-import type { Target } from "../container/target.js";
+import type { OpenedSource, Target } from "../container/target.js";
 import { isHttpUrl, namesAuthority, urlSource } from "../io/http.js";
-import type { Source } from "../io/source.js";
 import type { Abortable } from "../vocabulary.js";
 import { fileSource } from "./file.js";
 import { inflateByZlib } from "./inflate.js";
@@ -43,7 +42,7 @@ export function openContainer(target: Target, options?: Abortable): Promise<Cont
 const PLATFORM: Platform = { open: viaPath, inflate: inflateByZlib };
 
 /** Opens a string target as a path, or as a URL where it names one. */
-function viaPath(target: string): Promise<Source> {
+function viaPath(target: string): Promise<OpenedSource> {
   if (isHttpUrl(target) || namesAuthority(target)) return urlSource(target);
   return fileSource(target);
 }

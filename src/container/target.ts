@@ -6,11 +6,15 @@ import { RefusalError } from "../vocabulary.js";
 /** A path (Node) or URL string, bytes in hand, or a {@linkcode Source} opened by the caller. */
 export type Target = Source | ArrayBufferView | ArrayBuffer | string;
 
-export type Opener = (target: string) => Promise<Source>;
+export type Opener = (target: string) => Promise<OpenedSource>;
 
 export interface TargetLease {
   source: LeasedSource;
   release?(): Promise<void>;
+}
+
+export interface OpenedSource extends Source {
+  close?(): Promise<void>;
 }
 
 type LeasedSource = Source & { readonly trip: Trip };

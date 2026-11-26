@@ -79,7 +79,7 @@ Request options such as headers go through `urlSource`.
 ```ts
 import { peekTracks, urlSource } from "mkvpeek";
 
-await using source = await urlSource(url, { headers });
+const source = await urlSource(url, { headers });
 const { tracks } = await peekTracks(source);
 ```
 

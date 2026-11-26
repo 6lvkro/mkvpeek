@@ -5,9 +5,7 @@ import { inflateByStream } from "./io/inflate.js";
 import type { Abortable } from "./vocabulary.js";
 
 /**
- * Peeks at a container's track list.
- *
- * It reads only the header, answers every type of track in one array,
+ * Reads only the header, answers every type of track in one array,
  * and throws a refusal as a `RefusalError`, as `openContainer` does.
  *
  * @example
@@ -20,8 +18,8 @@ import type { Abortable } from "./vocabulary.js";
  * const { tracks } = await peekTracks(bytes);
  *
  * @example
- * // Options the package cannot predefine: open the source yourself, and close what you opened.
- * await using source = await urlSource(url, { headers });
+ * // Options the package cannot predefine: open the source yourself and hand it in.
+ * const source = await urlSource(url, { headers });
  * const { tracks } = await peekTracks(source);
  *
  * @example

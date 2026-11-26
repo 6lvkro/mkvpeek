@@ -1,4 +1,3 @@
-import { type AsyncDisposal, disposable } from "../disposal.js";
 import { RefusalError } from "../vocabulary.js";
 import { abortReason, givenSignal, linkedSignal } from "./abort.js";
 import { available, HEAD_BYTES, lend, type Source } from "./source.js";
@@ -37,10 +36,7 @@ export const namesAuthority = (target: string): boolean => /^[a-z][a-z0-9+.-]*:\
  * A server that answers a Range request with anything but 206 fails the read as `source-failed`;
  * an answer that the file is empty is `not-matroska`.
  */
-export async function urlSource(
-  url: string,
-  options: UrlOptions = {},
-): Promise<Source & AsyncDisposal> {
+export async function urlSource(url: string, options: UrlOptions = {}): Promise<Source> {
   const admitted = admittedUrl(url);
   const named = withoutSecrets(admitted);
   const send = options.fetch ?? globalThis.fetch;
@@ -217,9 +213,7 @@ export async function urlSource(
     return overRanges(at, bounded, lent, caller);
   };
 
-  const release = () => Promise.resolve();
-  const source: Source = { size, read, close: release, trip: "remote" };
-  return disposable(source, release);
+  return { size, read, trip: "remote" };
 }
 
 export function isHttpUrl(target: string): boolean {

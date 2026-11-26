@@ -3,7 +3,7 @@ import { type FileHandle, open, statfs } from "node:fs/promises";
 import { available, LARGE_READ_BYTES, lend, type Source } from "../io/source.js";
 import { RefusalError } from "../vocabulary.js";
 
-export async function fileSource(path: string): Promise<Source> {
+export async function fileSource(path: string): Promise<Source & { close(): Promise<void> }> {
   let handle: FileHandle;
   try {
     handle = await open(path, "r");
