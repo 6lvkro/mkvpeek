@@ -1,5 +1,5 @@
 import type { Container } from "../container/contract.js";
-import type { Frame, FrameOptions } from "../frames/contract.js";
+import type { Frame, FrameBatch, FrameOptions } from "../frames/contract.js";
 import { BATCH_READS } from "../frames/seam.js";
 import type { Bytes, Track } from "../vocabulary.js";
 import type { SubtitleFile, SubtitleFormat, SubtitlePiece } from "./contract.js";
@@ -161,9 +161,10 @@ function piecesOf(
   options: SubtitleOptions,
   pieceBytes: number,
 ): AsyncGenerator<SubtitlePiece> {
-  const drafts = chosen(container, options).map(({ track, assembly }) => draftOf(track, assembly));
-  const tracks = drafts.map(({ track }) => track);
   const read = BATCH_READS.get(container);
+  const draftFor = ({ track, assembly }: Chosen) => draftOf(track, assembly);
+  const drafts = chosen(container, options).map(draftFor);
+  const tracks = drafts.map(({ track }) => track);
   if (read !== undefined) {
     const { batches, cancelIfStopped } = read(tracks, options);
     return pieced(drafts, batches, pieceBytes, cancelIfStopped);
@@ -234,14 +235,17 @@ async function* streamed(draft: Draft, frames: AsyncIterable<Frame>): AsyncGener
 
 async function* pieced(
   drafts: readonly Draft[],
-  batches: AsyncIterable<readonly Frame[]>,
+  batches: AsyncIterable<FrameBatch>,
   pieceBytes: number,
   cancelIfStopped?: () => void,
 ): AsyncGenerator<SubtitlePiece> {
   const route = routed(drafts);
   const handed = new Set<Draft>();
-  for await (const batch of batches) {
-    for (const frame of batch) {
+  for await (const { frames, lent } of batches) {
+    for (const draft of drafts) {
+      draft.out.lending = lent;
+    }
+    for (const frame of frames) {
       const draft = route(frame);
       if (draft === null || draft.out.waiting < pieceBytes) continue;
       handed.add(draft);
@@ -259,8 +263,8 @@ async function* pieced(
   }
 }
 
-async function* oneByOne(frames: AsyncIterable<Frame>): AsyncGenerator<readonly Frame[]> {
-  for await (const frame of frames) yield [frame];
+async function* oneByOne(frames: AsyncIterable<Frame>): AsyncGenerator<FrameBatch> {
+  for await (const frame of frames) yield { frames: [frame], lent: false };
 }
 
 function routed(drafts: readonly Draft[]): (frame: Frame) => Draft | null {

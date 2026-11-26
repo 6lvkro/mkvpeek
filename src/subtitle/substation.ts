@@ -28,7 +28,7 @@ export function startSubstation({ bytes: script, format }: Script, out: Spool): 
   const order = new ReadOrder();
   const add = (frame: Frame) => {
     const dialogue = dialogueOf(frame, prefix);
-    const released = order.admit(dialogue);
+    const released = order.admit(dialogue, out.lending);
     writeDialogues(out, opening, released);
   };
   const end = () => {
@@ -64,14 +64,15 @@ class ReadOrder {
   #expected = 0;
   #arrivals = 0;
 
-  admit(dialogue: Dialogue): Dialogue[] {
+  admit(dialogue: Dialogue, lent: boolean): Dialogue[] {
     const arrival = this.#arrivals;
     this.#arrivals += 1;
     if (this.#queue.length === 0 && dialogue.order === this.#expected) {
       this.#expected += 1;
       return [dialogue];
     }
-    const queued = { ...dialogue, arrival };
+    const text = lent ? dialogue.text.slice() : dialogue.text;
+    const queued = { ...dialogue, text, arrival };
     enqueue(this.#queue, queued);
     const released = [];
     while (this.#queue[0]?.order === this.#expected) {

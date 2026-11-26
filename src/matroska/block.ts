@@ -145,6 +145,12 @@ export function readBlockFrame(
   return { trackNumber, startTicks, durationTicks, stored, additional, undo: claim.undo };
 }
 
+/** Lent only on the index path, which reuses no window. */
+export function lentFrame(frame: StoredFrame): BlockFrame {
+  const { trackNumber, startTicks, durationTicks, stored, additional } = frame;
+  return { trackNumber, startTicks, durationTicks, payload: stored, additional };
+}
+
 export function plainFrame(frame: StoredFrame): BlockFrame {
   const { trackNumber, startTicks, durationTicks, stored, additional } = frame;
   const payload = stored.slice();

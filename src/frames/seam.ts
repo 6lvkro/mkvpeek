@@ -1,5 +1,5 @@
 import type { Track } from "../vocabulary.js";
-import type { Frame, FrameOptions } from "./contract.js";
+import type { FrameBatch, FrameOptions } from "./contract.js";
 
 export type BatchRead = (tracks: readonly Track[], options: FrameOptions) => BatchReading;
 
@@ -9,12 +9,12 @@ export type BatchRead = (tracks: readonly Track[], options: FrameOptions) => Bat
  * the read checks only between batches.
  */
 interface BatchReading {
-  batches: AsyncIterable<readonly Frame[]>;
+  batches: AsyncIterable<FrameBatch>;
   cancelIfStopped: () => void;
 }
 
 /**
  * The way a writer takes a container's frames a batch at a time,
- * sparing the async handoff of each frame.
+ * sparing the async handoff and the copy of each frame.
  */
 export const BATCH_READS = new WeakMap<object, BatchRead>();

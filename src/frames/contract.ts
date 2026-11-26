@@ -112,3 +112,9 @@ export interface FrameProgress {
 }
 
 export type FrameFinder = "index" | "walk";
+
+/** Where `lent`, the frames' bytes are borrowed from a window, so copy whatever is kept. */
+export interface FrameBatch {
+  frames: Frame[];
+  lent: boolean;
+}

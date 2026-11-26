@@ -14,6 +14,7 @@ export interface Assembler {
  * Small writes are batched, so a line takes no array of its own.
  */
 export class Spool {
+  lending = false;
   #pieces: Uint8Array[] = [];
   #texts: string[] = [];
   #chunk = new Uint8Array(0);
@@ -53,6 +54,11 @@ export class Spool {
   }
 
   put(piece: Uint8Array): void {
+    if (this.lending) {
+      const at = this.reserve(piece.length);
+      this.#chunk.set(piece, at);
+      return;
+    }
     this.#closeText();
     this.#closeRun();
     this.#pieces.push(piece);

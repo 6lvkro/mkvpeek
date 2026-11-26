@@ -3,7 +3,7 @@ import { stopIfAborted, type Watch } from "../io/abort.js";
 import { gathered } from "../io/lanes.js";
 import { available, type ByteRange, type IndexFetch, type SizedSource } from "../io/source.js";
 import { coalesceAcross, fetchSpans, holds, StoneIndex, WindowIndex } from "../io/windows.js";
-import { plainFrame, undoneFrame } from "../matroska/block.js";
+import { lentFrame, plainFrame, undoneFrame } from "../matroska/block.js";
 import { CLUSTER_PROBE_BYTES } from "../matroska/chain.js";
 import type { CueIndex, CuePosition } from "../matroska/cues.js";
 import type { OpenedTrack } from "../matroska/header.js";
@@ -34,6 +34,7 @@ export async function* framesByIndex(
   claims: ClaimsByNumber,
   knobs: IndexFetch,
   strict: boolean,
+  lend: boolean,
   watch: Watch,
 ): AsyncGenerator<IndexedGroup> {
   try {
@@ -63,6 +64,7 @@ export async function* framesByIndex(
       timeline,
       knobs,
       strict,
+      lend,
       head,
     };
     const progressBytes = { headBytes, totalBytes };
@@ -91,6 +93,7 @@ interface RoundInvariants {
   timeline: Timeline;
   knobs: IndexFetch;
   strict: boolean;
+  lend: boolean;
   head: Window;
 }
 
@@ -339,16 +342,16 @@ async function readGroup(
   windows: WindowIndex,
   slice: readonly PlannedCue[],
   located: readonly (LocatedBlock | null)[],
-  { claims, timeline }: RoundInvariants,
+  { claims, timeline, lend }: RoundInvariants,
 ): Promise<Frame[]> {
   const frames: Frame[] = [];
+  const plain = lend ? lentFrame : plainFrame;
   for (let i = 0; i < slice.length; i += 1) {
     const { index } = (slice[i] as PlannedCue).claim.track;
     const block = located[i] ?? null;
     const stored = block === null ? null : readLocatedFrame(windows, block, claims);
     if (stored === null) throw new RefusalError("unreadable");
-    const frame =
-      stored.undo === null ? plainFrame(stored) : await undoneFrame(stored, stored.undo);
+    const frame = stored.undo === null ? plain(stored) : await undoneFrame(stored, stored.undo);
     if (typeof frame === "string") throw new RefusalError("unreadable");
     frames.push(frameOn(frame, index, timeline));
   }
