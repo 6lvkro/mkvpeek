@@ -63,7 +63,7 @@ export async function urlSource(url: string, options: UrlOptions = {}): Promise<
   let landing: Hop | null = null;
   let head: { total: number; bytes: Uint8Array } | null = null;
 
-  const acceptedTotal = (response: Response, from: number): number => {
+  const acceptedTotal = (response: Response): number => {
     if (response.status !== 206) {
       // On an empty file, nginx, Apache and lighttpd answer 200 and a length of 0, and the standard says 416 and `*/0`.
       if (response.status === 200 && response.headers.get("content-length") === "0") return 0;
@@ -81,17 +81,11 @@ export async function urlSource(url: string, options: UrlOptions = {}): Promise<
       throw Object.assign(refused, { encoding });
     }
     const stated = response.headers.get("content-range") ?? "";
-    const contentRange = /^bytes\s+(\d+)-\d+\/(\d+)\s*$/.exec(stated);
+    const contentRange = /^bytes\s+\d+-\d+\/(\d+)\s*$/.exec(stated);
     if (contentRange === null) {
       throw new Error(`${named} did not state a total length in Content-Range`);
     }
-    const answered = Number(contentRange[1]);
-    if (answered !== from) {
-      throw new Error(
-        `${named} answered a range from ${String(answered)} for one asked from ${String(from)}; this reader needs the bytes it asked for`,
-      );
-    }
-    return Number(contentRange[2]);
+    return Number(contentRange[1]);
   };
 
   const request = async <T>(
@@ -156,7 +150,7 @@ export async function urlSource(url: string, options: UrlOptions = {}): Promise<
   ) => {
     const range = `bytes=${String(from)}-${String(to)}`;
     const take: Take<{ landed: number; total: number }> = async (response, reader, dog) => {
-      const total = acceptedTotal(response, from);
+      const total = acceptedTotal(response);
       if (total === 0) return { landed: 0, total };
       const landed = await bodyInto(named, reader, into, dog);
       return { landed, total };
@@ -174,29 +168,16 @@ export async function urlSource(url: string, options: UrlOptions = {}): Promise<
     return head;
   };
 
-  const overRanges = async (
+  const overRange = async (
     at: number,
     bounded: number,
     into: Uint8Array | null,
     caller: AbortSignal | undefined,
   ) => {
     const out = into ?? new Uint8Array(bounded);
-    let written = 0;
-    for (let rounds = 1; written < bounded; rounds += 1) {
-      if (rounds > MAX_RESPONSES_PER_READ) {
-        throw new Error(
-          `${named} dribbled ${String(written)} bytes over ${String(MAX_RESPONSES_PER_READ)} responses for one read; this reader does not pay a request per byte`,
-        );
-      }
-      const from = at + written;
-      const room = out.subarray(written);
-      const { landed } = await exchange(from, at + bounded - 1, room, caller);
-      if (landed === 0) {
-        throw new Error(`${named} answered a range from ${String(from)} with no bytes in it`);
-      }
-      written += landed;
-    }
-    return out.subarray(0, written);
+    if (bounded === 0) return out;
+    const { landed } = await exchange(at, at + bounded - 1, out, caller);
+    return out.subarray(0, landed);
   };
 
   const size = async (given?: AbortSignal) => (await headFor(givenSignal(given))).total;
@@ -215,10 +196,10 @@ export async function urlSource(url: string, options: UrlOptions = {}): Promise<
       const out = lent ?? new Uint8Array(bounded);
       out.set(bytes.subarray(at, bytes.length));
       const room = out.subarray(fromHead);
-      const tail = await overRanges(bytes.length, bounded - fromHead, room, caller);
+      const tail = await overRange(bytes.length, bounded - fromHead, room, caller);
       return out.subarray(0, fromHead + tail.length);
     }
-    return overRanges(at, bounded, lent, caller);
+    return overRange(at, bounded, lent, caller);
   };
 
   let multi: "unknown" | "served" | "refused" = "unknown";
@@ -302,8 +283,6 @@ interface Part {
   from: number;
   bytes: Uint8Array;
 }
-
-const MAX_RESPONSES_PER_READ = 64;
 
 const IDLE_CHUNK_LIMIT = 1000;
 
@@ -391,12 +370,8 @@ async function bodyInto(
   let written = 0;
   if (reader === undefined) return written;
   for await (const chunk of chunksOf(named, reader, dog)) {
-    const room = into.length - written;
-    if (room <= 0) return written;
-    const kept = Math.min(chunk.length, room);
-    const taken = chunk.subarray(0, kept);
-    into.set(taken, written);
-    written += kept;
+    into.set(chunk, written);
+    written += chunk.length;
   }
   return written;
 }

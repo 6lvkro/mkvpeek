@@ -163,7 +163,9 @@ export async function undoneFrame(
   try {
     [payload, undone] = await undoing;
   } catch {
-    // An inflation past the bound and bytes after the stream are refused too, so a broken spec is not told apart.
+    // An inflation past the cap is refused here too,
+    // as are bytes after the stream on the browser entry,
+    // so this does not tell a broken spec apart.
     return "unreadable";
   }
   return { trackNumber, startTicks, durationTicks, payload, additional: undone };

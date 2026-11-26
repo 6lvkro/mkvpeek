@@ -64,7 +64,7 @@ export interface WalkFetch {
 /**
  * Undoes zlib's deflate into a buffer of its own.
  *
- * It rejects bytes past the stream's end, and a stream that inflates past `most` bytes, stopping there.
+ * It rejects a stream that inflates past `most` bytes, stopping there.
  */
 export type Inflate = (deflated: Uint8Array, most: number) => Promise<Uint8Array>;
 
