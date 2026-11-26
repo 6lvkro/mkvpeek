@@ -20,7 +20,7 @@ export async function readAttachments(
   const attachments: Attachment[] = [];
   const visit: Visit = async (_at, fileEl, held) => {
     if (fileEl.id !== ID.attachment.FILE) return held;
-    const file = await readAttachedFile(located, fileEl, held);
+    const file = await readAttachedFile(located, fileEl, held, attachmentsEl.next);
     if (file === null) return null;
     attachments.push(file.file);
     return file.window;
@@ -50,6 +50,7 @@ async function readAttachedFile(
   located: Located,
   fileEl: Element,
   held: Window,
+  reach: number,
 ): Promise<{ file: Attachment; window: Window } | null> {
   const out: Attachment = {
     fileName: null,
@@ -78,7 +79,7 @@ async function readAttachedFile(
     }
     return window;
   };
-  const last = await eachChildIn(located, fileEl, held, visit);
+  const last = await eachChildIn(located, fileEl, held, visit, reach);
   return last === null ? null : { file: out, window: last };
 }
 
@@ -92,14 +93,17 @@ async function eachChildIn(
   parent: Element,
   held: Window,
   visit: Visit,
+  /** How far a probe reads, letting the probe of an attachment's tail cover the next one's head. */
+  reach = parent.next,
 ): Promise<Window | null> {
+  const limit = Math.max(reach, parent.next);
   let window = held;
   let pos = parent.body;
   let children = 0;
   while (pos < parent.next) {
     children += 1;
     if (children > MAX_ATTACHMENT_CHILDREN) return null;
-    window = await probed(located, pos, parent.next, window);
+    window = await probed(located, pos, limit, window);
     const field = E.readElement(window, pos);
     if (!E.decoded(field)) return window;
     const nextWindow = await visit(pos, field, window);
