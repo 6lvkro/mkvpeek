@@ -59,6 +59,10 @@ export function subtitleFile(track: Track, frames: readonly Frame[]): SubtitleFi
   return pieceOf(draft);
 }
 
+export function writtenFormats(options: SubtitleOptions = {}): readonly SubtitleFormat[] {
+  return options.formats ?? ((options.tracks ?? null) === null ? TEXT_FORMATS : FORMATS);
+}
+
 /**
  * Writes out every track of `tracks` whose format `formats` names and that `readable` answers true for, from one read.
  *
@@ -118,6 +122,11 @@ export function subtitleStreams(
   return piecesOf(container, options, PIECE_BYTES);
 }
 
+interface Chosen {
+  track: Track;
+  assembly: Assembly;
+}
+
 interface Assembly {
   format: SubtitleFormat;
   start: (out: Spool) => Assembler;
@@ -151,25 +160,23 @@ function piecesOf(
   options: SubtitleOptions,
   pieceBytes: number,
 ): AsyncGenerator<SubtitlePiece> {
-  const drafts = settled(container, options);
+  const drafts = chosen(container, options).map(({ track, assembly }) => draftOf(track, assembly));
   const tracks = drafts.map(({ track }) => track);
   const frames = container.frames(tracks, options);
   return pieced(drafts, frames, pieceBytes);
 }
 
-function settled(container: Container, options: SubtitleOptions): Draft[] {
-  const { formats, tracks = null } = options;
-  const named = formatsNamed(formats ?? (tracks === null ? TEXT_FORMATS : FORMATS));
-  const drafts = new Map<number, Draft>();
-  for (const track of tracks ?? container.tracks) {
+function chosen(container: Container, options: SubtitleOptions): Chosen[] {
+  const named = formatsNamed(writtenFormats(options));
+  const picked = new Map<number, Chosen>();
+  for (const track of options.tracks ?? container.tracks) {
     // A track the container does not list throws its TypeError before any format filters it.
-    if (!container.readable(track) || drafts.has(track.index)) continue;
+    if (!container.readable(track) || picked.has(track.index)) continue;
     const assembly = assemblyOf(track);
     if (assembly === null || !named.has(assembly.format)) continue;
-    const draft = draftOf(track, assembly);
-    drafts.set(track.index, draft);
+    picked.set(track.index, { track, assembly });
   }
-  return [...drafts.values()];
+  return [...picked.values()];
 }
 
 function formatsNamed(formats: Iterable<SubtitleFormat>): ReadonlySet<SubtitleFormat> {

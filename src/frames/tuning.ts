@@ -12,11 +12,11 @@ export interface SettledFrameOptions {
 }
 
 export function settledFrameOptions(options: FrameOptions, trip: Trip): SettledFrameOptions {
-  const via = options.via ?? DEFAULT_VIA;
+  const via = options.via ?? FRAME_DEFAULTS.via;
   if (!FRAME_VIAS.has(via)) throw new TypeError(`unknown via ${String(via)}`);
-  const strict = options.strict ?? false;
+  const strict = options.strict ?? FRAME_DEFAULTS.strict;
   if (typeof strict !== "boolean") throw new TypeError(`strict ${String(strict)} is not a boolean`);
-  const preset = options.preset ?? DEFAULT_PRESET;
+  const preset = options.preset ?? FRAME_DEFAULTS.preset;
   if (!Object.hasOwn(TUNING, preset)) throw new TypeError(`unknown preset ${String(preset)}`);
   const shipped = TUNING[preset][trip];
   const { concurrency } = options;
@@ -38,13 +38,15 @@ type TuningByTrip = Record<Trip, FetchKnobs>;
 /** What a preset settles for one trip, where concurrency is the walk's reads in flight; the index buys with INDEX_CONCURRENCY. */
 interface FetchKnobs extends Pick<IndexFetch, "gapBytes">, WalkFetch {}
 
-const DEFAULT_VIA: FrameVia = "both";
+const FRAME_DEFAULTS: Readonly<Required<Pick<FrameOptions, "via" | "preset" | "strict">>> = {
+  via: "both",
+  preset: "balanced",
+  strict: false,
+};
 
 const MAX_CONCURRENCY = 64;
 
 const FRAME_VIAS = new Set<FrameVia>(["both", "index", "walk"]);
-
-const DEFAULT_PRESET: FramePreset = "balanced";
 
 const INDEX_CONCURRENCY = 16;
 

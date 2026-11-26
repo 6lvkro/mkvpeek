@@ -24,6 +24,7 @@ export {
   subtitleFormat,
   subtitleStream,
   subtitleStreams,
+  writtenFormats,
 } from "./subtitle/write.js";
 export type {
   Abortable,
