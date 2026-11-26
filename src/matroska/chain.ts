@@ -69,9 +69,7 @@ export async function* hopTopLevel(
     const el = E.readElement(window, pos);
     if (typeof el === "string") throw new E.GrammarError();
     const isOpen = "open" in el;
-    if (isOpen ? el.id !== ID.segment.CLUSTER : el.next > pass.segment.end) {
-      throw new E.GrammarError();
-    }
+    if (isOpen && el.id !== ID.segment.CLUSTER) throw new E.GrammarError();
     yield { at: pos, el, window };
     if (isOpen) return;
     pos = el.next;

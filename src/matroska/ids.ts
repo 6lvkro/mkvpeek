@@ -87,17 +87,9 @@ export const ID = {
     TIMESTAMP: 0xe7,
     SIMPLE_BLOCK: 0xa3,
     BLOCK_GROUP: 0xa0,
-    POSITION: 0xa7,
-    PREV_SIZE: 0xab,
-    SILENT_TRACKS: 0x5854,
-    ENCRYPTED_BLOCK: 0xaf,
   },
   blockGroup: {
     BLOCK: 0xa1,
     BLOCK_DURATION: 0x9b,
-  },
-  global: {
-    CRC32: 0xbf,
-    VOID: 0xec,
   },
 } as const;

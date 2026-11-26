@@ -96,11 +96,9 @@ export function readBlockFrame(
         scan.blockBody = field.body;
         scan.blockSize = field.size;
       } else if (field.id === ID.blockGroup.BLOCK_DURATION) {
-        if (E.uintFits(field.size)) {
-          window = covering(window, field.body, field.size, finder);
-          if (window === null) return "short";
-          scan.durationTicks = E.readUintAt(window, field.body, field.size);
-        }
+        window = covering(window, field.body, field.size, finder);
+        if (window === null) return "short";
+        scan.durationTicks = E.readUintAt(window, field.body, field.size);
       }
       scan.next = field.next;
     }
@@ -112,14 +110,11 @@ export function readBlockFrame(
   const headNeed = headBytes(size);
   window = covering(window, body, headNeed, finder);
   if (window === null) return "short";
-  const head = trackOfBlock(window, body, size);
-  if (head === "undecodable") return "malformed";
+  if (!readTrackNumber(window, body, size)) return "malformed";
   const { trackNumber, numberBytes } = HEAD;
   const claim = claims.get(trackNumber);
   if (claim === undefined) return null;
-  if (head === "cut") return "malformed";
   const start = body + numberBytes - window.at;
-  if (((window.bytes[start + 2] as number) & LACING_MASK) !== 0) return "unreadable";
   const payloadAt = body + numberBytes + TIME_AND_FLAGS_BYTES;
   const payloadSize = size - (numberBytes + TIME_AND_FLAGS_BYTES);
   const payload = covering(window, payloadAt, payloadSize, finder);
@@ -165,7 +160,7 @@ export function relTicksIfTrack(
     size = INNER.size;
   }
   const need = headBytes(size);
-  if (!E.covers(window, body, need) || trackOfBlock(window, body, size) !== "whole") return null;
+  if (!E.covers(window, body, need) || !readTrackNumber(window, body, size)) return null;
   if (HEAD.trackNumber !== trackNumber) return null;
   return relTicksAt(window.bytes, body + HEAD.numberBytes - window.at);
 }
@@ -179,7 +174,7 @@ export function skipsUnclaimed(
   if (el.id !== ID.cluster.SIMPLE_BLOCK) return false;
   const need = headBytes(el.size);
   if (!E.covers(window, el.body, need)) return false;
-  return trackOfBlock(window, el.body, el.size) !== "undecodable" && !claims.has(HEAD.trackNumber);
+  return readTrackNumber(window, el.body, el.size) && !claims.has(HEAD.trackNumber);
 }
 
 const TIME_AND_FLAGS_BYTES = 3;
@@ -187,8 +182,6 @@ const TIME_AND_FLAGS_BYTES = 3;
 const MAX_BLOCK_HEAD_BYTES = E.MAX_VINT_BYTES + TIME_AND_FLAGS_BYTES;
 
 const BLOCK_GROUP_PROBE_BYTES = 256;
-
-const LACING_MASK = 0x06;
 
 // What reads into these three is synchronous, so reusing them mixes no reads.
 const HEAD = { trackNumber: 0, numberBytes: 0 };
@@ -204,16 +197,15 @@ const relTicksAt = (bytes: Uint8Array, start: number): number =>
 const headBytes = (size: number): number => Math.min(MAX_BLOCK_HEAD_BYTES, size);
 
 /**
- * Reads the TrackNumber of a block whose headBytes(size) the window covers, and its width, into HEAD.
- *
- * "undecodable" where the TrackNumber does not decode inside the block, "cut" where the block cannot hold its time and flags.
+ * Reads into HEAD the TrackNumber and its width,
+ * for a block whose headBytes(size) the window covers.
  */
-function trackOfBlock(window: Window, body: number, size: number): "undecodable" | "cut" | "whole" {
+function readTrackNumber(window: Window, body: number, size: number): boolean {
   const numberBytes = E.vintLengthAt(window, body);
-  if (numberBytes === 0 || numberBytes > size) return "undecodable";
+  if (numberBytes === 0 || numberBytes > size) return false;
   HEAD.trackNumber = E.sizeVintAt(window, body, numberBytes);
   HEAD.numberBytes = numberBytes;
-  return numberBytes + TIME_AND_FLAGS_BYTES > size ? "cut" : "whole";
+  return true;
 }
 
 function covering(window: Window, at: number, length: number, finder: WindowFinder): Window | null {

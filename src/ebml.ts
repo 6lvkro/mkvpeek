@@ -56,8 +56,6 @@ export const reachOf = (window: Window): number => window.at + window.bytes.leng
 
 export const isGrammarError = (error: unknown): boolean => error instanceof GrammarError;
 
-export const uintFits = (size: number): boolean => size <= MAX_VINT_BYTES;
-
 export const elementCursor = (): ElementCursor => ({
   id: 0,
   size: 0,
@@ -177,6 +175,8 @@ const UTF8 = new TextDecoder("utf-8", KEEPS_BOM);
 
 // readElement is synchronous, so its callers share one cursor without mixing their reads.
 const SCRATCH = elementCursor();
+
+const uintFits = (size: number): boolean => size <= MAX_VINT_BYTES;
 
 function heldVintLength(window: Window, at: number): number {
   const start = offsetOf(window, at, 1);

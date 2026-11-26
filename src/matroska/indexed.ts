@@ -16,7 +16,6 @@ import { ID } from "./ids.js";
 export interface LocatedBlock {
   blockAt: number;
   outer: Element;
-  clusterBody: number;
   clusterTicks: number;
   window: Window;
 }
@@ -24,12 +23,10 @@ export interface LocatedBlock {
 export function readLocatedFrame(
   windows: WindowIndex,
   { outer, clusterTicks, window }: LocatedBlock,
-  trackNumber: number,
   claims: ReadonlyMap<number, FrameClaim>,
 ): StoredFrame | null {
   const stored = readBlockFrame(outer, clusterTicks, window, claims, windows);
-  // A cue must point to a block of its own track, so a block of another track leads nowhere.
-  return typeof stored === "string" || stored?.trackNumber !== trackNumber ? null : stored;
+  return typeof stored === "string" ? null : stored;
 }
 
 export function planBlockRanges(points: readonly CuePosition[]): Range[] {
@@ -77,7 +74,7 @@ export function locateByClusterHeads(
     last.window = window;
     const outer = E.readElement(window, blockAt);
     if (!E.fits(outer, cluster.next) || !FRAME_IDS.has(outer.id)) return null;
-    return { blockAt, outer, clusterBody: cluster.body, clusterTicks, window };
+    return { blockAt, outer, clusterTicks, window };
   });
 }
 
@@ -92,7 +89,6 @@ export function locateByCue(
   trackNumber: number,
 ): LocatedBlock | null {
   const { clusterPos, relPos, ticks } = point;
-  if (ticks === null) return null;
   const window = windows.find(clusterPos + relPos, CUE_RANGE_BYTES);
   if (window === null) return null;
   let cued: LocatedBlock | null = null;
@@ -106,7 +102,7 @@ export function locateByCue(
     if (relTicks === null) continue;
     if (cued !== null) return null;
     const outer = { id: OUTER.id, size: OUTER.size, body: OUTER.body, next: OUTER.next };
-    cued = { blockAt, outer, clusterBody, clusterTicks: ticks - relTicks, window };
+    cued = { blockAt, outer, clusterTicks: ticks - relTicks, window };
   }
   return cued;
 }

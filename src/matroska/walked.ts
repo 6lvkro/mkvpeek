@@ -253,12 +253,15 @@ class BoughtWindows implements WindowFinder {
   }
 }
 
-const CLUSTER_CHILD_IDS = new Set<number>([
-  ...Object.values(ID.cluster),
-  ...Object.values(ID.global),
+/**
+ * The IDs that end a cluster of unknown size.
+ *
+ * @see {@link https://www.rfc-editor.org/info/rfc8794/#section-6.2}
+ */
+const OPEN_CLUSTER_ENDS = new Set<number>([
+  ...Object.values(ID.root),
+  ...Object.values(ID.segment),
 ]);
-
-const SEGMENT_CHILD_IDS = new Set<number>(Object.values(ID.segment));
 
 const BLOCK_PROBE_BYTES = 32;
 
@@ -323,12 +326,8 @@ async function walkSpan(
     const window = E.covers(carried, pos, need) ? carried : await supply(pos, need);
     if (!E.readElementInto(window, pos, cursor)) return "malformed";
     const { id, next } = cursor;
-    if (!CLUSTER_CHILD_IDS.has(id)) {
-      if ("open" in span.el && SEGMENT_CHILD_IDS.has(id)) return { frames, end: pos, carried };
-      // An element no cluster holds. A broken spec and an element this reader does not know are not told apart.
-      return "unreadable";
-    }
-    if (cursor.open || next > span.end) return "malformed";
+    if ("open" in span.el && OPEN_CLUSTER_ENDS.has(id)) return { frames, end: pos, carried };
+    if (cursor.open) return "malformed";
     const handed = FRAME_IDS.has(id) && pos - span.el.body > handedThrough;
     if (handed && !skipsUnclaimed(window, cursor, claims)) {
       const el = { id, size: cursor.size, body: cursor.body, next };

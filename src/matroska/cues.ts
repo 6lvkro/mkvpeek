@@ -10,7 +10,7 @@ export type CueIndex = Map<number, CuePosition[]>;
 export interface CuePosition {
   clusterPos: number;
   relPos: number;
-  ticks: number | null;
+  ticks: number;
 }
 
 export function readCues(
@@ -39,7 +39,7 @@ function parseCues(window: Window, cues: Element, segment: Segment): CueIndex {
     const pointBody = cursor.body;
     const pointNext = cursor.next;
     if (pointId === ID.cue.POINT) {
-      let ticks: number | null = null;
+      let ticks = 0;
       let fieldAt = pointBody;
       while (fieldAt < pointNext) {
         readElementHeader(fieldAt);

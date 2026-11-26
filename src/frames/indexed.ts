@@ -55,12 +55,9 @@ export async function* framesByIndex(
     }
     const totalBytes = headBytes + rounds.reduce((sum, r) => sum + r.bytes, 0);
     watch.onProgress(headBytes, totalBytes);
-    const clusterStarts = clusterStartsOf(cues);
     const invariants = {
       sized: { source: file.source, fileSize: head.fileSize },
       claims,
-      clusterStarts,
-      segmentEnd: file.segment.end,
       timeline,
       knobs,
       strict,
@@ -89,18 +86,10 @@ interface PlannedCue {
 interface RoundInvariants {
   sized: SizedSource;
   claims: ClaimsByNumber;
-  clusterStarts: readonly number[];
-  segmentEnd: number;
   timeline: Timeline;
   knobs: IndexFetch;
   strict: boolean;
   head: Window;
-}
-
-interface TimedRun {
-  from: number;
-  blocks: LocatedBlock[];
-  clusterTicks: number;
 }
 
 interface ProbedRound extends FetchedGroup {
@@ -169,14 +158,6 @@ function stonesOf(file: FrameFile, byTrack: CueIndex, claims: ClaimsByNumber): S
   return new StoneIndex(stones);
 }
 
-function clusterStartsOf(byTrack: CueIndex): number[] {
-  const starts = new Set<number>();
-  for (const cues of byTrack.values()) {
-    for (const { clusterPos } of cues) starts.add(clusterPos);
-  }
-  return [...starts].sort((a, b) => a - b);
-}
-
 async function* byRound(
   invariants: RoundInvariants,
   rounds: readonly PlannedRound[],
@@ -231,7 +212,7 @@ async function probeRound(
   const { sized, knobs, strict, head } = invariants;
   const bought = await fetchSpans(sized, spans, knobs.concurrency, signal);
   const blockWindows = new WindowIndex(bought, head);
-  const timed = strict ? slice.map(() => undefined) : timedByCue(blockWindows, slice, invariants);
+  const timed = strict ? slice.map(() => undefined) : timedByCue(blockWindows, slice);
   // A timed cue's tail is known from the planned spans alone.
   const tails = timed.map((cued) =>
     cued === undefined ? null : blockShortfall(blockWindows, cued),
@@ -263,12 +244,8 @@ async function probeRound(
 }
 
 /** The cues whose blocks are read by their own time, a cluster's cues all or none. */
-function timedByCue(
-  windows: WindowIndex,
-  slice: readonly PlannedCue[],
-  { clusterStarts, segmentEnd }: RoundInvariants,
-): Timed {
-  const kept: TimedRun[] = [];
+function timedByCue(windows: WindowIndex, slice: readonly PlannedCue[]): Timed {
+  const timed: Timed = new Array(slice.length).fill(undefined);
   let to = 0;
   // The plan is sorted by position, so a cluster's cues stand together.
   while (to < slice.length) {
@@ -277,18 +254,8 @@ function timedByCue(
     while (slice[to]?.cue.clusterPos === clusterPos) {
       to += 1;
     }
-    const limit = limitAfter(clusterStarts, clusterPos, segmentEnd);
-    const timedRun = timedRunOf(windows, slice, from, to, limit);
-    if (timedRun === null) continue;
-    const previous = kept.at(-1);
-    if (previous !== undefined && timedRun.clusterTicks < previous.clusterTicks) {
-      kept.pop();
-      continue;
-    }
-    kept.push(timedRun);
-  }
-  const timed: Timed = new Array(slice.length).fill(undefined);
-  for (const { from, blocks } of kept) {
+    const blocks = timedRunOf(windows, slice, from, to);
+    if (blocks === null) continue;
     for (let i = 0; i < blocks.length; i += 1) {
       timed[from + i] = blocks[i];
     }
@@ -296,41 +263,20 @@ function timedByCue(
   return timed;
 }
 
-function limitAfter(starts: readonly number[], clusterPos: number, segmentEnd: number): number {
-  let low = 0;
-  let high = starts.length;
-  while (low < high) {
-    const mid = (low + high) >>> 1;
-    if ((starts[mid] as number) <= clusterPos) {
-      low = mid + 1;
-    } else {
-      high = mid;
-    }
-  }
-  return starts[low] ?? segmentEnd;
-}
-
 function timedRunOf(
   windows: WindowIndex,
   slice: readonly PlannedCue[],
   from: number,
   to: number,
-  limit: number,
-): TimedRun | null {
+): LocatedBlock[] | null {
   const blocks: LocatedBlock[] = [];
   for (let i = from; i < to; i += 1) {
     const { cue, claim } = slice[i] as PlannedCue;
     const block = locateByCue(windows, cue, claim.track.number);
-    if (block === null || block.outer.next > limit) return null;
+    if (block === null) return null;
     blocks.push(block);
   }
-  const first = blocks[0] as LocatedBlock;
-  const oneCluster = blocks.every(
-    (block) => block.clusterBody === first.clusterBody && block.clusterTicks === first.clusterTicks,
-  );
-  if (!oneCluster) return null;
-  const { clusterTicks } = first;
-  return { from, blocks, clusterTicks };
+  return blocks;
 }
 
 function unheldHeads(windows: WindowIndex, clusters: Iterable<number>): number[] {
@@ -391,9 +337,9 @@ async function readGroup(
 ): Promise<Frame[]> {
   const frames: Frame[] = [];
   for (let i = 0; i < slice.length; i += 1) {
-    const { number, index } = (slice[i] as PlannedCue).claim.track;
+    const { index } = (slice[i] as PlannedCue).claim.track;
     const block = located[i] ?? null;
-    const stored = block === null ? null : readLocatedFrame(windows, block, number, claims);
+    const stored = block === null ? null : readLocatedFrame(windows, block, claims);
     if (stored === null) throw new RefusalError("unreadable");
     const frame =
       stored.undo === null ? plainFrame(stored) : await undoneFrame(stored, stored.undo);
