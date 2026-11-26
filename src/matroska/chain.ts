@@ -23,6 +23,7 @@ export interface Segment {
    */
   body: number;
   end: number;
+  cut: boolean;
 }
 
 /** For a cluster, the window reaches its Timestamp. */
@@ -37,12 +38,14 @@ interface Fetched {
   element: Element;
 }
 
+type ElementRead = ReturnType<typeof E.readElement>;
+
 /** Enough to read a cluster's header and its Timestamp. */
 export const CLUSTER_PROBE_BYTES = 64;
 
 export const pastSegment = (el: Element, segment: Segment): boolean => el.next > segment.end;
 
-export const readsAs = (el: ReturnType<typeof E.readElement>, id: number): el is Element =>
+export const readsAs = (el: ElementRead, id: number): el is Element =>
   E.decoded(el) && el.id === id;
 
 export const fetchedOptional = <T>(
@@ -75,6 +78,8 @@ export async function* hopTopLevel(
     if (isOpen) return;
     pos = el.next;
   }
+  // Even where the cut falls on an element boundary, a short Segment is not given out as whole.
+  if (pass.segment.cut) throw new E.GrammarError();
 }
 
 /** In a sizeless cluster the search goes as far as the window reaches. */
@@ -108,11 +113,24 @@ export async function fetchElement(located: Located, id: number): Promise<Fetche
 
 export async function fetchAt(located: Located, id: number, at: number): Promise<Fetched | null> {
   const probe = await probed(located, at, located.head.fileSize, located.head);
-  const header = E.readElement(probe, at);
+  const header = readTopLevel(probe, at, located.segment);
   if (!readsAs(header, id)) return null;
   if (header.next - at > MAX_FETCHED_ELEMENT_BYTES) return null;
   const window = await heldOrRead(located.source, at, header.next - at, probe, located.signal);
   return { window, element: header };
+}
+
+/**
+ * In a cut Segment, a top-level element running past the file's end is read as ending there,
+ * so that its children up to the cut come out.
+ */
+export function readTopLevel(window: Window, at: number, segment: Segment): ElementRead {
+  const el = E.readElement(window, at);
+  if (el !== "unread" || !segment.cut) return el;
+  const unbounded = { ...window, fileSize: Number.POSITIVE_INFINITY };
+  const stated = E.readElement(unbounded, at);
+  if (!E.decoded(stated)) return stated;
+  return { ...stated, size: window.fileSize - stated.body, next: window.fileSize };
 }
 
 export function probed(located: Located, at: number, limit: number, held: Window): Promise<Window> {

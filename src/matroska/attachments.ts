@@ -2,7 +2,7 @@ import type { Element, Window } from "../ebml.js";
 import * as E from "../ebml.js";
 import { heldOrRead } from "../io/windows.js";
 import type { Attachment } from "../vocabulary.js";
-import { type Located, probed, readsAs } from "./chain.js";
+import { type Located, probed, readsAs, readTopLevel } from "./chain.js";
 import type { OpenedSegment } from "./header.js";
 import { ID } from "./ids.js";
 
@@ -15,7 +15,7 @@ export async function readAttachments(
   const at = located.offsets.get(ID.segment.ATTACHMENTS);
   if (at === undefined) return [];
   const window = await probed(located, at, located.head.fileSize, located.head);
-  const attachmentsEl = E.readElement(window, at);
+  const attachmentsEl = readTopLevel(window, at, located.segment);
   if (!readsAs(attachmentsEl, ID.segment.ATTACHMENTS)) return [];
   const attachments: Attachment[] = [];
   const visit: Visit = async (_at, fileEl, held) => {

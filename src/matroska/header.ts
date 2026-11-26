@@ -21,6 +21,7 @@ import {
   pastSegment,
   readClusterTicks,
   readsAs,
+  readTopLevel,
   type Segment,
 } from "./chain.js";
 import {
@@ -64,14 +65,19 @@ export async function openSegment(
   const ebml = E.readElement(head, 0);
   if (!readsAs(ebml, ID.root.EBML)) throw new RefusalError("not-matroska");
 
-  const segmentEl = E.readElement(head, ebml.next);
+  // A cut file's Segment states a size past the file's,
+  // so its head alone is read without the file size as its bound.
+  const unbounded = { ...head, fileSize: Number.POSITIVE_INFINITY };
+  const segmentEl = E.readElement(unbounded, ebml.next);
   if (typeof segmentEl === "string" || segmentEl.id !== ID.root.SEGMENT) {
     throw new RefusalError("malformed");
   }
 
+  const stated = "open" in segmentEl ? fileSize : segmentEl.next;
   const segment: Segment = {
     body: segmentEl.body,
-    end: "open" in segmentEl ? fileSize : segmentEl.next,
+    end: Math.min(stated, fileSize),
+    cut: stated > fileSize,
   };
   const { offsets, chained } = locateTopLevel(head, segment);
   const located: Located = { source, segment, head, signal, offsets };
@@ -189,7 +195,7 @@ function locateTopLevel(head: Window, segment: Segment): Placed {
   let pos = segment.body;
   const seekHeads: Element[] = [];
   while (pos < segment.end) {
-    const el = E.readElement(head, pos);
+    const el = readTopLevel(head, pos, segment);
     if (typeof el === "string") break;
     if ("open" in el) {
       if (el.id === ID.segment.CLUSTER && !offsets.has(el.id)) {
