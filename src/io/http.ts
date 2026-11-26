@@ -5,8 +5,8 @@ import { available, HEAD_BYTES, lend, type Source } from "./source.js";
 
 export interface UrlOptions {
   /**
-   * Sent with every request, but for Host, Range and Accept-Encoding, which the transport owns.
-   *
+   * Sent with every request but for Host, Range and Accept-Encoding, which the transport owns;
+   * the call throws a TypeError for a header that `Headers` refuses.
    * A redirect to another origin drops Authorization, Cookie and Proxy-Authorization, as fetch does.
    */
   headers?: Readonly<Record<string, string>>;
@@ -44,7 +44,11 @@ export async function urlSource(
   const admitted = admittedUrl(url);
   const named = withoutSecrets(admitted);
   const send = options.fetch ?? globalThis.fetch;
-  const headers = withoutHeaders(options.headers ?? {}, TRANSPORT_OWNED_HEADERS);
+  const given: Record<string, string> = {};
+  new Headers(options.headers).forEach((value, name) => {
+    given[name] = value;
+  });
+  const headers = withoutHeaders(given, TRANSPORT_OWNED_HEADERS);
   const start: Hop = { url: admitted, headers };
   const { stallMs: asked } = options;
   if (asked !== undefined && !(Number.isFinite(asked) && asked >= 0)) {
