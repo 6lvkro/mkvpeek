@@ -82,21 +82,21 @@ export function readBlockFrame(
   if (outer.id === ID.cluster.BLOCK_GROUP) {
     if (scan.next < 0) {
       const probeBytes = Math.min(outer.size, BLOCK_GROUP_PROBE_BYTES);
-      window = covering(window, outer.body, probeBytes, finder);
+      window = covering(window, held, outer.body, probeBytes, finder);
       if (window === null) return "short";
       scan.next = outer.body;
     }
     const field = E.elementCursor();
     while (scan.next < outer.next) {
       const need = E.headerNeed(scan.next, outer.next);
-      window = covering(window, scan.next, need, finder);
+      window = covering(window, held, scan.next, need, finder);
       if (window === null) return "short";
       if (!E.fitsInto(window, scan.next, outer.next, field)) return "malformed";
       if (field.id === ID.blockGroup.BLOCK) {
         scan.blockBody = field.body;
         scan.blockSize = field.size;
       } else if (field.id === ID.blockGroup.BLOCK_DURATION) {
-        window = covering(window, field.body, field.size, finder);
+        window = covering(window, held, field.body, field.size, finder);
         if (window === null) return "short";
         scan.durationTicks = E.readUintAt(window, field.body, field.size);
       }
@@ -108,7 +108,7 @@ export function readBlockFrame(
     durationTicks = scan.durationTicks;
   }
   const headNeed = headBytes(size);
-  window = covering(window, body, headNeed, finder);
+  window = covering(window, held, body, headNeed, finder);
   if (window === null) return "short";
   if (!readTrackNumber(window, body, size)) return "malformed";
   const { trackNumber, numberBytes } = HEAD;
@@ -117,7 +117,7 @@ export function readBlockFrame(
   const start = body + numberBytes - window.at;
   const payloadAt = body + numberBytes + TIME_AND_FLAGS_BYTES;
   const payloadSize = size - (numberBytes + TIME_AND_FLAGS_BYTES);
-  const payload = covering(window, payloadAt, payloadSize, finder);
+  const payload = covering(window, held, payloadAt, payloadSize, finder);
   if (payload === null) return "short";
   const stored = E.readBytes(payload, payloadAt, payloadSize);
   const startTicks = clusterTicks + relTicksAt(window.bytes, start);
@@ -208,6 +208,13 @@ function readTrackNumber(window: Window, body: number, size: number): boolean {
   return true;
 }
 
-function covering(window: Window, at: number, length: number, finder: WindowFinder): Window | null {
-  return E.covers(window, at, length) ? window : finder.find(at, length);
+function covering(
+  window: Window,
+  held: Window,
+  at: number,
+  length: number,
+  finder: WindowFinder,
+): Window | null {
+  if (E.covers(window, at, length)) return window;
+  return E.covers(held, at, length) ? held : finder.find(at, length);
 }
