@@ -61,17 +61,12 @@ export class Spool {
 
   drain(): Bytes {
     this.#waiting = 0;
-    const alone = this.#pieces.length === 0 && this.#at === this.#from;
-    if (alone) return this.#encoded();
     this.#closeText();
     this.#closeRun();
     const pieces = this.#pieces;
     this.#pieces = [];
     this.#from = 0;
     this.#at = 0;
-    if (this.#chunk.length > CHUNK_BYTES) {
-      this.#chunk = new Uint8Array(0);
-    }
     const size = pieces.reduce((total, piece) => total + piece.length, 0);
     const bytes = new Uint8Array(size);
     let at = 0;

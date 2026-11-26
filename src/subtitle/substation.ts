@@ -16,13 +16,12 @@ export function substationScript(track: Track): Script | null {
 }
 
 export function startSubstation({ text: script, format }: Script, out: Spool): Assembler {
-  const { column, prefix } = DIALECTS[format];
+  const { prefix } = DIALECTS[format];
   const eventsAt = script.indexOf("\n[Events]");
   const formatAt = eventsAt < 0 ? -1 : script.indexOf("Format:", eventsAt);
   const formatEnd = formatAt < 0 ? -1 : script.indexOf("\n", formatAt);
   const headEnd = formatEnd < 0 ? script.length : formatEnd + 1;
-  const added = eventsAt < 0 ? `[Events]\nFormat: ${column}, ${SUBSTATION_EVENT_COLUMNS}\n` : "";
-  const headText = `${lines(script.slice(0, headEnd))}${added}`;
+  const headText = lines(script.slice(0, headEnd));
   const trailerText = lines(script.slice(headEnd));
   const opening = `Dialogue: ${prefix}`;
   out.write(headText);
@@ -93,13 +92,10 @@ const CS_PER_SECOND = 100;
 
 const LAST_SUBSTATION_CS = 10 * 3600 * CS_PER_SECOND - 1;
 
-/** The Format line's columns after its first. */
-const SUBSTATION_EVENT_COLUMNS = "Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text";
-
-/** For each dialect, the first column of the Format line and the prefix before that column's value in a Dialogue line. */
+/** For each dialect, the prefix before the first column's value in a Dialogue line. */
 const DIALECTS = {
-  ass: { column: "Layer", prefix: "" },
-  ssa: { column: "Marked", prefix: "Marked=" },
+  ass: { prefix: "" },
+  ssa: { prefix: "Marked=" },
 } as const;
 
 /** H:MM:SS.CC, whose hours the ten-hour cap keeps to one digit. */
@@ -124,9 +120,9 @@ const isDigit = (byte: number): boolean => byte >= ZERO && byte <= NINE;
 const precedes = (a: QueuedDialogue, b: QueuedDialogue): boolean =>
   a.order < b.order || (a.order === b.order && a.arrival < b.arrival);
 
-/** CR, LF and CRLF each end a line, and each is written ending in LF. */
+/** CRLF and LF end a line, and each is written ending in LF. */
 function lines(text: string): string {
-  const split = text.split(/\r\n|\r|\n/);
+  const split = text.split(/\r?\n/);
   if (split.at(-1) === "") split.pop();
   return split.map((line) => `${line}\n`).join("");
 }
