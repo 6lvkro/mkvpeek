@@ -234,7 +234,7 @@ const headBytes = (size: number): number => Math.min(MAX_BLOCK_HEAD_BYTES, size)
  * for a block whose headBytes(size) the window covers.
  */
 function readTrackNumber(window: Window, body: number, size: number): boolean {
-  const numberBytes = E.vintLengthAt(window, body);
+  const numberBytes = E.heldVintLength(window, body);
   if (numberBytes === 0 || numberBytes > size) return false;
   HEAD.trackNumber = E.sizeVintAt(window, body, numberBytes);
   HEAD.numberBytes = numberBytes;

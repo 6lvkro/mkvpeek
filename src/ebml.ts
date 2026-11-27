@@ -64,8 +64,6 @@ export const elementCursor = (): ElementCursor => ({
   open: false,
 });
 
-export const vintLengthAt = (window: Window, at: number): number => heldVintLength(window, at);
-
 export const sizeVintAt = (window: Window, at: number, length: number): number =>
   vintValue(window.bytes, at - window.at, length, "size");
 
@@ -111,6 +109,14 @@ export function readElementInto(window: Window, at: number, out: ElementCursor):
   out.next = open ? -1 : body + size;
   out.open = open;
   return true;
+}
+
+export function heldVintLength(window: Window, at: number): number {
+  const start = offsetOf(window, at, 1);
+  if (start < 0) return 0;
+  const length = vintLength(window.bytes[start] as number);
+  if (length > MAX_VINT_BYTES) return 0;
+  return offsetOf(window, at, length) < 0 ? 0 : length;
 }
 
 export function readFloat(window: Window, el: Element): number | null {
@@ -196,14 +202,6 @@ function* readChildren(
     yield el;
     at = el.next;
   }
-}
-
-function heldVintLength(window: Window, at: number): number {
-  const start = offsetOf(window, at, 1);
-  if (start < 0) return 0;
-  const length = vintLength(window.bytes[start] as number);
-  if (length > MAX_VINT_BYTES) return 0;
-  return offsetOf(window, at, length) < 0 ? 0 : length;
 }
 
 function offsetOf(window: Window, at: number, length: number): number {

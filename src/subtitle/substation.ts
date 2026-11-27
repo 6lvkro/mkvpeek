@@ -142,8 +142,7 @@ function dialogueOf(frame: Frame, prefix: string): Dialogue {
   const nul = data.indexOf(0);
   const order = leadingNumber(data, 0);
   const fieldAt = past(data, order.end, ",");
-  // A call with an empty prefix still costs every frame, so a dialect with nothing to skip makes none.
-  const layerAt = prefix === "" ? fieldAt : past(data, fieldAt, prefix);
+  const layerAt = past(data, fieldAt, prefix);
   const layer = leadingNumber(data, layerAt);
   const restAt = past(data, layer.end, ",");
   let restEnd = nul < 0 ? data.length : nul;
