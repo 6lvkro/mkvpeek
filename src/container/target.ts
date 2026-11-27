@@ -66,16 +66,9 @@ function guarded(source: Source): LeasedSource {
     }
     return ranges.map(({ at, length }, k) => held(answer[k], at, length));
   };
-  return {
-    size,
-    read,
-    ...(source.readRanges === undefined ? {} : { readRanges }),
-    // Read on every ask, so that a source that settles late still says its own trip.
-    get trip() {
-      const { trip } = source;
-      return trip !== undefined && Object.hasOwn(TRIPS, trip) ? trip : "remote";
-    },
-  };
+  const { trip: given } = source;
+  const trip = given !== undefined && Object.hasOwn(TRIPS, given) ? given : "remote";
+  return { size, read, ...(source.readRanges === undefined ? {} : { readRanges }), trip };
 }
 
 async function fromSource<T>(ask: () => T | Promise<T>): Promise<T> {

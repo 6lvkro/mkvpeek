@@ -161,32 +161,12 @@ async function leased(
   signal: AbortSignal | undefined,
 ): Promise<Container> {
   const pending = new Set<Promise<unknown>>();
-  const source = withPendingCalls(lease.source, pending);
-  // An open's sizes and reads race a link off its signal, which a failed open aborts to cut the rest.
-  // A source that ignores the signal cannot hold the open.
   const link = linkedSignal(signal);
-  const size: Source["size"] = (...args) => {
-    const sizing = source.size(...args);
-    return untilAborted(sizing, link.signal);
-  };
-  const read: Source["read"] = (...args) => {
-    const reading = source.read(...args);
-    return untilAborted(reading, link.signal);
-  };
-  const readRanges: Source["readRanges"] = (...args) => {
-    const reading = source.readRanges?.(...args) ?? Promise.resolve(null);
-    return untilAborted(reading, link.signal);
-  };
-  const opening = {
-    ...source,
-    size,
-    read,
-    ...(source.readRanges === undefined ? {} : { readRanges }),
-  };
+  const { source, stopRacing } = trackedSource(lease.source, pending, link.signal);
   try {
-    const opened = await openSegment(opening, inflate, link.signal);
-    const held = { ...opened, source };
-    return new LeasedContainer(lease, held, pending);
+    const opened = await openSegment(source, inflate, link.signal);
+    stopRacing();
+    return new LeasedContainer(lease, opened, pending);
   } catch (error) {
     link.abort(error);
     const releasing = Promise.allSettled(pending).then(() => lease.release?.());
@@ -199,18 +179,34 @@ async function leased(
   }
 }
 
-function withPendingCalls(source: Source, pending: Set<Promise<unknown>>): Source {
-  const tracked = <T>(calling: Promise<T>) => {
+/**
+ * Until stopRacing, it races each answer against the open's signal,
+ * so the open stops at the signal even over a source that ignores it.
+ *
+ * Reads after the open do not race,
+ * so an abandoned read cannot write late into a pool slot and spoil the read that borrows it next.
+ */
+function trackedSource(
+  source: Source,
+  pending: Set<Promise<unknown>>,
+  opening: AbortSignal,
+): { source: Source; stopRacing: () => void } {
+  let racing: AbortSignal | undefined = opening;
+  const held = <T>(calling: Promise<T>) => {
     pending.add(calling);
     const forget = () => pending.delete(calling);
     calling.then(forget, forget);
-    return calling;
+    return racing === undefined ? calling : untilAborted(calling, racing);
   };
-  const size: Source["size"] = (...args) => tracked(source.size(...args));
-  const read: Source["read"] = (...args) => tracked(source.read(...args));
+  const size: Source["size"] = (...args) => held(source.size(...args));
+  const read: Source["read"] = (...args) => held(source.read(...args));
   const readRanges: Source["readRanges"] = (...args) =>
-    tracked(source.readRanges?.(...args) ?? Promise.resolve(null));
-  return { ...source, size, read, ...(source.readRanges === undefined ? {} : { readRanges }) };
+    held(source.readRanges?.(...args) ?? Promise.resolve(null));
+  const optional = source.readRanges === undefined ? {} : { readRanges };
+  const stopRacing = () => {
+    racing = undefined;
+  };
+  return { source: { ...source, size, read, ...optional }, stopRacing };
 }
 
 function handedOut({ track }: OpenedTrack): Track {
