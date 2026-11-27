@@ -1,10 +1,8 @@
 import type { Element, OpenElement, Window } from "../ebml.js";
 import * as E from "../ebml.js";
-import { linkedSignal, stopIfAborted, type Watch } from "../io/abort.js";
-import { HaltableQueue, joinOrAbort } from "../io/lanes.js";
+import type { Job } from "../io/lanes.js";
 import type { ByteRange, SizedSource, WalkFetch } from "../io/source.js";
 import { heldOrRead, holds, type Loaned, type WindowPool, windowPool } from "../io/windows.js";
-import { RefusalError } from "../vocabulary.js";
 import {
   type BlockFrame,
   type BlockRefusal,
@@ -22,171 +20,60 @@ import type { CuePosition } from "./cues.js";
 import { ID } from "./ids.js";
 
 /** The cluster a walk takes over at from another read, and the body offset its blocks must lie past. */
-type WalkFrom = Pick<CuePosition, "clusterPos" | "relPos">;
+export type WalkFrom = Pick<CuePosition, "clusterPos" | "relPos">;
+
+export type ClusterWalk = { frames: BlockFrame[]; at: number; end: number } | BlockRefusal;
 
 /**
- * Hands over the chosen tracks' frames cluster by cluster, in file order.
- *
- * A refusal is a `RefusalError` after the clusters before it are handed over, and ending the iteration ends the read.
+ * A sizeless cluster's end is known only by walking it, which the next hop waits on,
+ * so it is walked here and given out as an answer.
  */
-export async function* walkFrames(
+export async function* clusterJobs(
   opened: Located,
   claims: ReadonlyMap<number, FrameClaim>,
   knobs: WalkFetch,
-  watch: Watch,
+  signal: AbortSignal,
   from?: WalkFrom,
-): AsyncGenerator<BlockFrame[]> {
+): AsyncGenerator<Job<ClusterWalk>> {
   const fileSize = opened.head.fileSize;
-  // The bytes before the cluster a walk takes over at are done, as the read before it handed their frames over.
-  const startBytes = from?.clusterPos ?? 0;
-  watch.onProgress(startBytes, fileSize);
-  const ended = linkedSignal(watch.signal);
-  const { signal } = ended;
   const slotBytes = Math.min(knobs.blockAheadBytes, fileSize);
   const pool = windowPool(slotBytes, knobs.concurrency + 4);
   const sized = { source: opened.source, fileSize };
   const walk: WalkInvariants = { sized, claims, knobs, head: opened.head, signal, from };
-  // The hop takes one of the reads; with none to spare for a lane, it walks what it finds.
-  const laneCount = knobs.concurrency - 1;
-  const ahead = Math.max(1, laneCount) * CLUSTERS_AHEAD_PER_LANE;
-  const outcomes = new Map<number, Ordered>();
-  let doneBytes = startBytes;
-  let foundCount = 0;
-  let handedCount = 0;
-  let parked: Array<() => void> = [];
-  const wake = () => {
-    for (const resolve of parked) resolve();
-    parked = [];
+  const walked = async ({ span, window }: HoppedCluster): Promise<ClusterWalk> => {
+    const outcome = await walkCluster(walk, span, pool, window);
+    if (typeof outcome === "string") return outcome;
+    outcome.carried.release?.();
+    return { frames: outcome.frames, at: span.at, end: outcome.end };
   };
-  const park = () =>
-    new Promise<void>((resolve) => {
-      parked.push(resolve);
-    });
-  const queue = new HaltableQueue<HoppedCluster>(wake);
-  const admitted = async (index: number) => {
-    while (!queue.halted && index - handedCount >= ahead) {
-      await park();
-      stopIfAborted(signal);
-    }
-    return !queue.halted;
-  };
-  const fail = (index: number, failed: unknown) => {
-    stopIfAborted(signal);
-    wake();
-    outcomes.set(index, { failed });
-  };
-  const record = (
-    index: number,
-    span: ClusterSpan,
-    outcome: SweptFrames | BlockRefusal,
-  ): outcome is SweptFrames => {
-    stopIfAborted(signal);
-    wake();
-    if (typeof outcome === "string") {
-      outcomes.set(index, outcome);
-      return false;
-    }
-    outcomes.set(index, outcome.frames);
-    doneBytes += outcome.end - span.at;
-    watch.onProgress(doneBytes, fileSize);
-    return true;
-  };
-
-  const walkAndRecord = async (item: HoppedCluster) => {
-    const outcome = await walkCluster(walk, item.span, pool, item.window).catch(
-      (error: unknown) => {
-        fail(item.index, error);
-        return null;
-      },
-    );
-    if (outcome === null) return false;
-    const kept = record(item.index, item.span, outcome);
-    if (kept) outcome.carried.release?.();
-    return kept;
-  };
-  const feed = async (): Promise<void> => {
-    // the window the previous open walk was carrying
-    let seed: Loaned | undefined;
-    try {
-      let pos = from?.clusterPos ?? opened.segment.body;
-      while (await admitted(foundCount)) {
-        let openCluster: HoppedCluster | null = null;
-        for await (const { at, el, window } of hopTopLevel(opened, signal, pos)) {
-          if (el.id === ID.segment.CLUSTER) {
-            if ("open" in el) {
-              openCluster = {
-                index: foundCount++,
-                span: { at, el, end: opened.segment.end },
-                window,
-              };
-              break;
-            }
-            const sizedCluster = { index: foundCount++, span: { at, el, end: el.next }, window };
-            if (laneCount > 0) {
-              queue.push(sizedCluster);
-            } else if (!(await walkAndRecord(sizedCluster))) {
-              return;
-            }
-          }
-          if (!(await admitted(foundCount))) return;
-        }
-        if (openCluster === null) break;
-        const { index, span, window } = openCluster;
-        const outcome = await walkCluster(walk, span, pool, seed ?? window).catch(
-          (error: unknown) => {
-            fail(index, error);
-            return null;
-          },
-        );
-        if (outcome === null || !record(index, span, outcome)) return;
-        if (seed !== undefined && outcome.carried !== seed) seed.release?.();
-        seed = outcome.carried;
-        pos = outcome.end;
-      }
-    } catch (error) {
-      fail(foundCount, error);
-    } finally {
-      queue.close();
-      seed?.release?.();
-      wake();
-    }
-  };
-
-  const feeding = feed();
-  const draining = queue.drain(laneCount, walkAndRecord, signal);
-  let finished = false;
-  const failures: unknown[] = [];
-  const settled = joinOrAbort([feeding, draining], signal).then(
-    () => {
-      finished = true;
-      wake();
-    },
-    (error: unknown) => {
-      failures.push(error);
-      finished = true;
-      wake();
-    },
-  );
+  let seed: Loaned | undefined;
   try {
+    let pos = from?.clusterPos ?? opened.segment.body;
     for (;;) {
-      const outcome = outcomes.get(handedCount);
-      if (outcome !== undefined) {
-        if (typeof outcome === "string") throw new RefusalError(outcome);
-        if (!Array.isArray(outcome)) throw outcome.failed;
-        outcomes.delete(handedCount);
-        handedCount += 1;
-        wake();
-        if (outcome.length > 0) yield outcome;
-        continue;
+      let openCluster: HoppedCluster | null = null;
+      for await (const { at, el, window } of hopTopLevel(opened, signal, pos)) {
+        if (el.id !== ID.segment.CLUSTER) continue;
+        if ("open" in el) {
+          openCluster = { span: { at, el, end: opened.segment.end }, window };
+          break;
+        }
+        const hopped = { span: { at, el, end: el.next }, window };
+        yield { run: () => walked(hopped) };
       }
-      if (finished) break;
-      await park();
+      if (openCluster === null) return;
+      const { span, window } = openCluster;
+      const outcome = await walkCluster(walk, span, pool, seed ?? window);
+      if (typeof outcome === "string") {
+        yield { answer: outcome };
+        return;
+      }
+      if (seed !== undefined && outcome.carried !== seed) seed.release?.();
+      seed = outcome.carried;
+      yield { answer: { frames: outcome.frames, at: span.at, end: outcome.end } };
+      pos = outcome.end;
     }
-    if (failures.length > 0) throw failures[0];
-    watch.onProgress(fileSize, fileSize);
   } finally {
-    ended.abort();
-    await settled;
+    seed?.release?.();
   }
 }
 
@@ -201,8 +88,6 @@ interface WalkInvariants {
 
 type WalkedCluster = (SweptFrames & { carried: Loaned }) | BlockRefusal;
 
-type Ordered = BlockFrame[] | BlockRefusal | { failed: unknown };
-
 interface SweptFrames {
   frames: BlockFrame[];
   end: number;
@@ -210,7 +95,6 @@ interface SweptFrames {
 
 /** Its window is the one the hop read the head from, and the walk's first probe. */
 interface HoppedCluster {
-  index: number;
   span: ClusterSpan;
   window: Window;
 }
@@ -263,9 +147,6 @@ const OPEN_CLUSTER_ENDS = new Set<number>([
 ]);
 
 const BLOCK_PROBE_BYTES = 32;
-
-/** How many clusters per lane the walk may find ahead of the one it hands over next. */
-const CLUSTERS_AHEAD_PER_LANE = 4;
 
 async function walkCluster(
   walk: WalkInvariants,
