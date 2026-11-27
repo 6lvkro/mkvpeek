@@ -1,3 +1,4 @@
+import type { Stats } from "node:fs";
 import { type FileHandle, open, statfs } from "node:fs/promises";
 
 import { available, LARGE_READ_BYTES, lend, type Source } from "../io/source.js";
@@ -16,14 +17,11 @@ export async function fileSource(path: string): Promise<Source & { close(): Prom
       cause,
     });
   }
+  const fileSize = await sizeOfFile(handle, path);
   const local = await checking;
-  let fileSize: number | null = null;
-  const size = async (): Promise<number> => {
-    fileSize ??= (await handle.stat()).size;
-    return fileSize;
-  };
+  const size = () => Promise.resolve(fileSize);
   const read = async (at: number, length: number, into?: Uint8Array) => {
-    const bounded = available(at, length, await size());
+    const bounded = available(at, length, fileSize);
     const unzeroed = bounded >= LARGE_READ_BYTES;
     const lent = unzeroed ? lend(into, bounded) : null;
     const buffer = lent ?? (unzeroed ? Buffer.allocUnsafeSlow(bounded) : new Uint8Array(bounded));
@@ -65,6 +63,20 @@ const PATH_IS_WRONG: ReadonlySet<string> = new Set([
   "EACCES",
   "EPERM",
 ]);
+
+/** A directory or device can open but is not a file, so the call is what needs fixing. */
+async function sizeOfFile(handle: FileHandle, path: string): Promise<number> {
+  let stats: Stats;
+  try {
+    stats = await handle.stat();
+  } catch (cause) {
+    await handle.close();
+    throw new RefusalError("source-failed", { cause });
+  }
+  if (stats.isFile()) return stats.size;
+  await handle.close();
+  throw new RefusalError("invalid-target", { cause: new Error(`${path} is not a file`) });
+}
 
 /** A check whose only purpose is the per-trip tuning. */
 async function isLocalDisk(path: string): Promise<boolean> {
