@@ -1,7 +1,7 @@
 import { isGrammarError, type Window } from "../ebml.js";
 import { stopIfAborted, type Watch } from "../io/abort.js";
 import { gathered } from "../io/lanes.js";
-import { available, type ByteRange, type IndexFetch, type SizedSource } from "../io/source.js";
+import { available, type ByteRange, type SizedSource } from "../io/source.js";
 import { coalesceAcross, fetchSpans, holds, StoneIndex, WindowIndex } from "../io/windows.js";
 import { lentFrame, plainFrame, undoneFrame } from "../matroska/block.js";
 import { CLUSTER_PROBE_BYTES } from "../matroska/chain.js";
@@ -18,7 +18,7 @@ import {
 } from "../matroska/indexed.js";
 import { RefusalError } from "../vocabulary.js";
 import { type ClaimsByNumber, claimFor, type TrackClaim, vouchable } from "./claim.js";
-import type { Frame } from "./contract.js";
+import type { Frame, IndexFetch } from "./contract.js";
 import type { FrameFile } from "./file.js";
 import { frameOn, type Timeline } from "./timeline.js";
 
@@ -52,7 +52,7 @@ export async function* framesByIndex(
       const positions = slice.map((p) => p.cue);
       const blocks = planBlockRanges(positions);
       const toBuy = unheld(blocks, head);
-      const spans = coalesceAcross(toBuy, stones, knobs);
+      const spans = coalesceAcross(toBuy, stones, knobs.gapBytes);
       const round = { slice, spans, bytes: bytesOf(spans) };
       rounds.push(round);
     }
@@ -333,7 +333,7 @@ async function buy(
   signal: AbortSignal,
 ): Promise<FetchedGroup> {
   const toBuy = unheld(ranges, head);
-  const extra = coalesceAcross(toBuy, NO_STONES, knobs);
+  const extra = coalesceAcross(toBuy, NO_STONES, knobs.gapBytes);
   const fetched = await fetchSpans(sized, extra, knobs.concurrency, signal);
   return { windows: new WindowIndex(fetched, undefined, under), unplannedBytes: bytesOf(extra) };
 }

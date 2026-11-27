@@ -49,12 +49,6 @@ export interface ByteRange {
   length: number;
 }
 
-export interface IndexFetch {
-  /** Two ranges at most this far apart are fetched as one, gap included, in a span no wider than `MAX_SPAN_BYTES`. */
-  readonly gapBytes: number;
-  readonly concurrency: number;
-}
-
 export interface WalkFetch {
   /** How wide a read the walk makes from where it lacks bytes, cut at the cluster's end. */
   readonly blockAheadBytes: number;

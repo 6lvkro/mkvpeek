@@ -118,3 +118,9 @@ export interface FrameBatch {
   frames: Frame[];
   lent: boolean;
 }
+
+export interface IndexFetch {
+  /** Two ranges at most this far apart are fetched as one, gap included, in a span no wider than `MAX_SPAN_BYTES`. */
+  readonly gapBytes: number;
+  readonly concurrency: number;
+}

@@ -5,7 +5,6 @@ import { inParallel } from "./lanes.js";
 import {
   available,
   type ByteRange,
-  type IndexFetch,
   LARGE_READ_BYTES,
   type SizedSource,
   type Source,
@@ -132,16 +131,16 @@ export async function fetchSpans(
 export function coalesceAcross(
   wanted: readonly ByteRange[],
   stones: StoneIndex,
-  knobs: Pick<IndexFetch, "gapBytes">,
+  gapBytes: number,
 ): ByteRange[] {
   const from = wanted.reduce((least, range) => Math.min(least, range.at), Number.POSITIVE_INFINITY);
   const furthest = (most: number, range: ByteRange) => Math.max(most, range.at + range.length);
-  const to = wanted.reduce(furthest, Number.NEGATIVE_INFINITY) + knobs.gapBytes;
+  const to = wanted.reduce(furthest, Number.NEGATIVE_INFINITY) + gapBytes;
   const near = stones.within(from, to);
   const wantedByAt = [...wanted].sort(byAt);
   const marked = mergedByAt(wantedByAt, near);
   const spans: ByteRange[] = [];
-  for (const group of coalesced(marked, knobs.gapBytes)) {
+  for (const group of coalesced(marked, gapBytes)) {
     const first = group.findIndex(({ isWanted }) => isWanted);
     if (first < 0) continue;
     let lastWanted = group.length - 1;
