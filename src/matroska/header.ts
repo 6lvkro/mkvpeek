@@ -26,15 +26,9 @@ import {
 import { type ContentEncoding, encodingsIn, type Undo, undoFor } from "./encoding.js";
 import { ID } from "./ids.js";
 
-/** A Segment whose head, Tracks and Tags are read. */
-export interface OpenedSegment {
-  source: Source;
-  segment: Segment;
-  /** Where each top-level element starts, as the head and its SeekHeads state. */
-  offsets: Map<number, number>;
+export interface OpenedSegment extends Located {
   openedTracks: OpenedTrack[];
   info: ContainerInfo;
-  head: Window;
 }
 
 export interface OpenedTrack {
@@ -70,14 +64,14 @@ export async function openSegment(
     cut: stated > fileSize,
   };
   const { offsets, chained } = locateTopLevel(head, segment);
-  const located: Located = { source, segment, head, signal, offsets };
-  if (chained !== null) await placeChained(located, chained);
+  const located: Located = { source, segment, head, offsets };
+  if (chained !== null) await placeChained(located, chained, signal);
   const noTags = new Map<string, TrackTag[]>();
   const noInfo = defaultInfo();
   const [fetchedTracks, trackTags, info] = await Promise.all([
-    fetchElement(located, ID.segment.TRACKS),
-    fetchedOptional(located, ID.segment.TAGS, noTags, parseTrackTags),
-    fetchedOptional(located, ID.segment.INFO, noInfo, parseInfo),
+    fetchElement(located, ID.segment.TRACKS, signal),
+    fetchedOptional(located, ID.segment.TAGS, noTags, signal, parseTrackTags),
+    fetchedOptional(located, ID.segment.INFO, noInfo, signal, parseInfo),
   ]);
   if (fetchedTracks === null) throw new RefusalError("malformed");
 
@@ -103,8 +97,7 @@ export function readFirstClusterTicks(
   opened: OpenedSegment,
   signal: AbortSignal | undefined,
 ): Promise<number | null> {
-  const located = { ...opened, signal };
-  return optional<number | null>(null, () => firstClusterTicksIn(located));
+  return optional<number | null>(null, () => firstClusterTicksIn(opened, signal));
 }
 
 interface TrackEntry extends Writable<Omit<Track, "type" | "tags" | "flags">> {
@@ -151,11 +144,14 @@ const defaultInfo = (): ContainerInfo => ({
   timestampScale: DEFAULT_TIMESTAMP_SCALE,
 });
 
-async function firstClusterTicksIn(located: Located): Promise<number | null> {
+async function firstClusterTicksIn(
+  located: Located,
+  signal: AbortSignal | undefined,
+): Promise<number | null> {
   let at = located.offsets.get(ID.segment.CLUSTER);
   let held = located.head;
   if (at === undefined) {
-    for await (const hop of hopTopLevel(located)) {
+    for await (const hop of hopTopLevel(located, signal)) {
       if (hop.el.id === ID.segment.CLUSTER) {
         at = hop.at;
         held = hop.window;
@@ -165,7 +161,7 @@ async function firstClusterTicksIn(located: Located): Promise<number | null> {
   }
   if (at === undefined) return null;
 
-  const window = await heldOrRead(located.source, at, CLUSTER_PROBE_BYTES, held, located.signal);
+  const window = await heldOrRead(located.source, at, CLUSTER_PROBE_BYTES, held, signal);
   const cluster = E.readElement(window, at);
   if (typeof cluster === "string") return null;
 
@@ -202,9 +198,13 @@ function locateTopLevel(head: Window, segment: Segment): Placed {
  *
  * @see {@link https://www.rfc-editor.org/info/rfc9559/#name-seekhead-element}
  */
-async function placeChained(located: Located, at: number): Promise<void> {
+async function placeChained(
+  located: Located,
+  at: number,
+  signal: AbortSignal | undefined,
+): Promise<void> {
   await optional<void>(undefined, async () => {
-    const fetched = await fetchAt(located, ID.segment.SEEK_HEAD, at);
+    const fetched = await fetchAt(located, ID.segment.SEEK_HEAD, at, signal);
     if (fetched === null) return;
     placeSeeks(fetched.window, fetched.element, located.segment, located.offsets);
   });

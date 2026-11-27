@@ -17,7 +17,7 @@ import {
   undoneFrame,
   type WindowFinder,
 } from "./block.js";
-import { CLUSTER_PROBE_BYTES, hopTopLevel, readClusterTicks, type SegmentPass } from "./chain.js";
+import { CLUSTER_PROBE_BYTES, hopTopLevel, type Located, readClusterTicks } from "./chain.js";
 import type { CuePosition } from "./cues.js";
 import { ID } from "./ids.js";
 
@@ -30,7 +30,7 @@ type WalkFrom = Pick<CuePosition, "clusterPos" | "relPos">;
  * A refusal is a `RefusalError` after the clusters before it are handed over, and ending the iteration ends the read.
  */
 export async function* walkFrames(
-  opened: Omit<SegmentPass, "signal">,
+  opened: Located,
   claims: ReadonlyMap<number, FrameClaim>,
   knobs: WalkFetch,
   watch: Watch,
@@ -42,7 +42,6 @@ export async function* walkFrames(
   watch.onProgress(startBytes, fileSize);
   const ended = linkedSignal(watch.signal);
   const { signal } = ended;
-  const reading = { ...opened, signal };
   const slotBytes = Math.min(knobs.blockAheadBytes, fileSize);
   const pool = windowPool(slotBytes, knobs.concurrency + 4);
   const sized = { source: opened.source, fileSize };
@@ -112,7 +111,7 @@ export async function* walkFrames(
       let pos = from?.clusterPos ?? opened.segment.body;
       while (await admitted(foundCount)) {
         let openCluster: HoppedCluster | null = null;
-        for await (const { at, el, window } of hopTopLevel(reading, pos)) {
+        for await (const { at, el, window } of hopTopLevel(opened, signal, pos)) {
           if (el.id === ID.segment.CLUSTER) {
             if ("open" in el) {
               openCluster = {

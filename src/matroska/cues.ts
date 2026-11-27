@@ -17,10 +17,9 @@ export function readCues(
   opened: OpenedSegment,
   signal: AbortSignal | undefined,
 ): Promise<CueIndex> {
-  const located = { ...opened, signal };
   const parseCuesIn = (window: Window, el: Element) => parseCues(window, el, opened.segment);
   const noCues: CueIndex = new Map();
-  return fetchedOptional(located, ID.segment.CUES, noCues, parseCuesIn);
+  return fetchedOptional(opened, ID.segment.CUES, noCues, signal, parseCuesIn);
 }
 
 function parseCues(window: Window, cues: Element, segment: Segment): CueIndex {

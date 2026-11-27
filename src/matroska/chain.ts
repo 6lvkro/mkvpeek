@@ -4,15 +4,12 @@ import type { Source } from "../io/source.js";
 import { heldOrRead } from "../io/windows.js";
 import { ID } from "./ids.js";
 
-export interface Located extends SegmentPass {
-  offsets: Map<number, number>;
-}
-
-export interface SegmentPass {
+export interface Located {
   source: Source;
   segment: Segment;
   head: Window;
-  signal: AbortSignal | undefined;
+  /** Where each top-level element starts, as the head and its SeekHeads state. */
+  offsets: Map<number, number>;
 }
 
 export interface Segment {
@@ -50,22 +47,24 @@ export const fetchedOptional = <T>(
   located: Located,
   id: number,
   fallback: T,
+  signal: AbortSignal | undefined,
   parse: (window: Window, element: Element) => T,
 ): Promise<T> =>
   optional(fallback, async () => {
-    const fetched = await fetchElement(located, id);
+    const fetched = await fetchElement(located, id, signal);
     if (fetched === null) return fallback;
     return parse(fetched.window, fetched.element);
   });
 
 export async function* hopTopLevel(
-  pass: SegmentPass,
+  located: Located,
+  signal: AbortSignal | undefined,
   /** A hop resumes past a sizeless cluster at the end the walk found. */
-  from = pass.segment.body,
+  from = located.segment.body,
 ): AsyncGenerator<TopLevelHop> {
   let pos = from;
-  while (pos < pass.segment.end) {
-    const window = await heldOrRead(pass.source, pos, CLUSTER_PROBE_BYTES, pass.head, pass.signal);
+  while (pos < located.segment.end) {
+    const window = await heldOrRead(located.source, pos, CLUSTER_PROBE_BYTES, located.head, signal);
     const el = E.readElement(window, pos);
     if (typeof el === "string") throw new E.GrammarError();
     const isOpen = "open" in el;
@@ -75,7 +74,7 @@ export async function* hopTopLevel(
     pos = el.next;
   }
   // Even where the cut falls on an element boundary, a short Segment is not given out as whole.
-  if (pass.segment.cut) throw new E.GrammarError();
+  if (located.segment.cut) throw new E.GrammarError();
 }
 
 /** In a sizeless cluster the search goes as far as the window reaches. */
@@ -101,18 +100,27 @@ export async function optional<T>(fallback: T, read: () => Promise<T>): Promise<
   }
 }
 
-export async function fetchElement(located: Located, id: number): Promise<Fetched | null> {
+export async function fetchElement(
+  located: Located,
+  id: number,
+  signal: AbortSignal | undefined,
+): Promise<Fetched | null> {
   const at = located.offsets.get(id);
   if (at === undefined) return null;
-  return fetchAt(located, id, at);
+  return fetchAt(located, id, at, signal);
 }
 
-export async function fetchAt(located: Located, id: number, at: number): Promise<Fetched | null> {
-  const probe = await probed(located, at, located.head.fileSize, located.head);
+export async function fetchAt(
+  located: Located,
+  id: number,
+  at: number,
+  signal: AbortSignal | undefined,
+): Promise<Fetched | null> {
+  const probe = await probed(located, at, located.head.fileSize, located.head, signal);
   const header = readTopLevel(probe, at, located.segment);
   if (!readsAs(header, id)) return null;
   if (header.next - at > MAX_FETCHED_ELEMENT_BYTES) return null;
-  const window = await heldOrRead(located.source, at, header.next - at, probe, located.signal);
+  const window = await heldOrRead(located.source, at, header.next - at, probe, signal);
   return { window, element: header };
 }
 
@@ -129,11 +137,17 @@ export function readTopLevel(window: Window, at: number, segment: Segment): Elem
   return { ...stated, size: window.fileSize - stated.body, next: window.fileSize };
 }
 
-export function probed(located: Located, at: number, limit: number, held: Window): Promise<Window> {
+export function probed(
+  located: Located,
+  at: number,
+  limit: number,
+  held: Window,
+  signal: AbortSignal | undefined,
+): Promise<Window> {
   const need = E.headerNeed(at, limit);
   if (E.covers(held, at, need)) return Promise.resolve(held);
   const width = Math.min(ELEMENT_PROBE_BYTES, limit - at);
-  return heldOrRead(located.source, at, width, held, located.signal);
+  return heldOrRead(located.source, at, width, held, signal);
 }
 
 const ELEMENT_PROBE_BYTES = 4096;

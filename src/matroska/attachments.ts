@@ -11,21 +11,20 @@ export async function readAttachments(
   opened: OpenedSegment,
   signal: AbortSignal | undefined,
 ): Promise<Attachment[]> {
-  const located = { ...opened, signal };
-  const at = located.offsets.get(ID.segment.ATTACHMENTS);
+  const at = opened.offsets.get(ID.segment.ATTACHMENTS);
   if (at === undefined) return [];
-  const window = await probed(located, at, located.head.fileSize, located.head);
-  const attachmentsEl = readTopLevel(window, at, located.segment);
+  const window = await probed(opened, at, opened.head.fileSize, opened.head, signal);
+  const attachmentsEl = readTopLevel(window, at, opened.segment);
   if (!readsAs(attachmentsEl, ID.segment.ATTACHMENTS)) return [];
   const attachments: Attachment[] = [];
   const visit: Visit = async (_at, fileEl, held) => {
     if (fileEl.id !== ID.attachment.FILE) return held;
-    const file = await readAttachedFile(located, fileEl, held, attachmentsEl.next);
+    const file = await readAttachedFile(opened, fileEl, held, signal, attachmentsEl.next);
     if (file === null) return null;
     attachments.push(file.file);
     return file.window;
   };
-  const last = await eachChildIn(located, attachmentsEl, window, visit);
+  const last = await eachChildIn(opened, attachmentsEl, window, signal, visit);
   return last === null ? [] : attachments;
 }
 
@@ -50,6 +49,7 @@ async function readAttachedFile(
   located: Located,
   fileEl: Element,
   held: Window,
+  signal: AbortSignal | undefined,
   reach: number,
 ): Promise<{ file: Attachment; window: Window } | null> {
   let fileName: string | null = null;
@@ -66,7 +66,7 @@ async function readAttachedFile(
     }
     if (field.next - fieldAt > MAX_ATTACHED_FIELD_BYTES) return held;
     const length = field.next - fieldAt;
-    const window = await heldOrRead(located.source, fieldAt, length, held, located.signal);
+    const window = await heldOrRead(located.source, fieldAt, length, held, signal);
     if (field.id === ID.attachment.FILE_NAME) {
       fileName = E.readUtf8(window, field);
     } else if (field.id === ID.attachment.FILE_MIME) {
@@ -78,7 +78,7 @@ async function readAttachedFile(
     }
     return window;
   };
-  const last = await eachChildIn(located, fileEl, held, visit, reach);
+  const last = await eachChildIn(located, fileEl, held, signal, visit, reach);
   if (last === null) return null;
   const file: Attachment = { fileName, mimeType, description, at, size, uid };
   return { file, window: last };
@@ -93,6 +93,7 @@ async function eachChildIn(
   located: Located,
   parent: Element,
   held: Window,
+  signal: AbortSignal | undefined,
   visit: Visit,
   /** How far a probe reads, letting the probe of an attachment's tail cover the next one's head. */
   reach = parent.next,
@@ -104,7 +105,7 @@ async function eachChildIn(
   while (pos < parent.next) {
     children += 1;
     if (children > MAX_ATTACHMENT_CHILDREN) return null;
-    window = await probed(located, pos, limit, window);
+    window = await probed(located, pos, limit, window, signal);
     const field = E.readElement(window, pos);
     if (!E.decoded(field)) return window;
     const nextWindow = await visit(pos, field, window);
