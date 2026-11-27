@@ -33,6 +33,7 @@ export interface OpenedSegment {
   /** Where each top-level element starts, as the head and its SeekHeads state. */
   offsets: Map<number, number>;
   openedTracks: OpenedTrack[];
+  info: ContainerInfo;
   head: Window;
 }
 
@@ -72,9 +73,11 @@ export async function openSegment(
   const located: Located = { source, segment, head, signal, offsets };
   if (chained !== null) await placeChained(located, chained);
   const noTags = new Map<string, TrackTag[]>();
-  const [fetchedTracks, trackTags] = await Promise.all([
+  const noInfo = defaultInfo();
+  const [fetchedTracks, trackTags, info] = await Promise.all([
     fetchElement(located, ID.segment.TRACKS),
     fetchedOptional(located, ID.segment.TAGS, noTags, parseTrackTags),
+    fetchedOptional(located, ID.segment.INFO, noInfo, parseInfo),
   ]);
   if (fetchedTracks === null) throw new RefusalError("malformed");
 
@@ -93,16 +96,7 @@ export async function openSegment(
     return { track, undo: undoFor(encodings, inflate) };
   };
   const openedTracks = parsed.map(meant);
-  return { source, segment, offsets, openedTracks, head };
-}
-
-export function readInfo(
-  opened: OpenedSegment,
-  signal: AbortSignal | undefined,
-): Promise<ContainerInfo> {
-  const located = { ...opened, signal };
-  const noInfo = defaultInfo();
-  return fetchedOptional(located, ID.segment.INFO, noInfo, parseInfo);
+  return { source, segment, offsets, openedTracks, info, head };
 }
 
 export function readFirstClusterTicks(

@@ -22,7 +22,6 @@ import {
   type OpenedTrack,
   openSegment,
   readFirstClusterTicks,
-  readInfo,
 } from "../matroska/header.js";
 import { refusalOf } from "../refusal.js";
 import {
@@ -95,18 +94,13 @@ class LeasedContainer implements Container {
   #closed: Promise<void> | null = null;
   declare readonly [Symbol.asyncDispose]: () => Promise<void>;
 
-  constructor(
-    lease: TargetLease,
-    held: OpenedSegment,
-    info: ContainerInfo,
-    pending: Set<Promise<unknown>>,
-  ) {
+  constructor(lease: TargetLease, held: OpenedSegment, pending: Set<Promise<unknown>>) {
     this.tracks = held.openedTracks.map(handedOut);
-    this.info = { ...info };
+    this.info = { ...held.info };
     this.#lease = lease;
     this.#pending = pending;
     const closing = this.#closing.signal;
-    this.#file = fileOf(held, info, closing);
+    this.#file = fileOf(held, closing);
     this.#attachments = sharedAndKept((signal) => readAttachments(held, signal), closing);
     const batchRead: BatchRead = (tracks, options) => {
       const openedTracks = openedTracksOf(this.#file, tracks);
@@ -191,9 +185,8 @@ async function leased(
   };
   try {
     const opened = await openSegment(opening, inflate, link.signal);
-    const info = await readInfo(opened, link.signal);
     const held = { ...opened, source };
-    return new LeasedContainer(lease, held, info, pending);
+    return new LeasedContainer(lease, held, pending);
   } catch (error) {
     link.abort(error);
     const releasing = Promise.allSettled(pending).then(() => lease.release?.());
@@ -227,7 +220,7 @@ function handedOut({ track }: OpenedTrack): Track {
   return { ...track, codecPrivate, flags, tags };
 }
 
-function fileOf(opened: OpenedSegment, info: ContainerInfo, closing: AbortSignal): FrameFile {
+function fileOf(opened: OpenedSegment, closing: AbortSignal): FrameFile {
   const firstClusterTicks = boughtOnce(opened, readFirstClusterTicks, closing);
   const cues = boughtOnce(opened, readCues, closing);
   const timeline = async (signal: AbortSignal) => {
@@ -237,7 +230,7 @@ function fileOf(opened: OpenedSegment, info: ContainerInfo, closing: AbortSignal
       bytes = ticks.bytes;
       return ticks.value;
     };
-    const value = await timelineOf(opened.openedTracks, info, first);
+    const value = await timelineOf(opened.openedTracks, opened.info, first);
     return { value, bytes };
   };
   return { ...opened, timeline, cues };
