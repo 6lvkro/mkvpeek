@@ -2,7 +2,7 @@ import { disposable } from "../disposal.js";
 import { claimFor } from "../frames/claim.js";
 import type { Frame, FrameOptions } from "../frames/contract.js";
 import type { Bought, FrameFile } from "../frames/file.js";
-import { frameBatchesOf, framesOf } from "../frames/read.js";
+import { cancelIfStopped, frameBatchesOf, framesOf } from "../frames/read.js";
 import { BATCH_READS, type BatchRead } from "../frames/seam.js";
 import { timelineOf } from "../frames/timeline.js";
 import { settledFrameOptions } from "../frames/tuning.js";
@@ -24,13 +24,7 @@ import {
   readFirstClusterTicks,
 } from "../matroska/header.js";
 import { refusalOf } from "../refusal.js";
-import {
-  type Abortable,
-  type Attachment,
-  type ContainerInfo,
-  RefusalError,
-  type Track,
-} from "../vocabulary.js";
+import type { Abortable, Attachment, ContainerInfo, Track } from "../vocabulary.js";
 import type { Container, Listing } from "./contract.js";
 import { leaseOf, type Opener, type Target, type TargetLease } from "./target.js";
 
@@ -103,16 +97,9 @@ class LeasedContainer implements Container {
     this.#file = fileOf(held, closing);
     this.#attachments = sharedAndKept((signal) => readAttachments(held, signal), closing);
     const batchRead: BatchRead = (tracks, options) => {
-      const openedTracks = openedTracksOf(this.#file, tracks);
-      const settled = settledFrameOptions(options, this.#lease.source.trip);
-      const closing = this.#closing.signal;
-      const batches = frameBatchesOf(this.#file, openedTracks, settled, closing);
-      const cancelIfStopped = () => {
-        if (abortReason(settled.signal) !== null || abortReason(closing) !== null) {
-          throw new RefusalError("cancelled");
-        }
-      };
-      return { batches, cancelIfStopped };
+      const { openedTracks, settled } = this.#settled(tracks, options);
+      const batches = frameBatchesOf(this.#file, openedTracks, settled, true, closing);
+      return { batches, cancelIfStopped: () => cancelIfStopped(settled, closing) };
     };
     BATCH_READS.set(this, batchRead);
     disposable(this, () => this.close());
@@ -138,14 +125,19 @@ class LeasedContainer implements Container {
   }
 
   frames(tracks: readonly Track[], options: FrameOptions = {}): AsyncIterableIterator<Frame> {
-    const openedTracks = openedTracksOf(this.#file, tracks);
-    const settled = settledFrameOptions(options, this.#lease.source.trip);
+    const { openedTracks, settled } = this.#settled(tracks, options);
     return framesOf(this.#file, openedTracks, settled, this.#closing.signal);
   }
 
   close(): Promise<void> {
     this.#closed ??= this.#shut();
     return this.#closed;
+  }
+
+  #settled(tracks: readonly Track[], options: FrameOptions) {
+    const openedTracks = openedTracksOf(this.#file, tracks);
+    const settled = settledFrameOptions(options, this.#lease.source.trip);
+    return { openedTracks, settled };
   }
 
   async #shut(): Promise<void> {

@@ -1,4 +1,4 @@
-import { linkedSignal, stopIfAborted, watchOver } from "../io/abort.js";
+import { abortReason, linkedSignal, stopIfAborted, watchOver } from "../io/abort.js";
 import type { BlockFrame } from "../matroska/block.js";
 import type { CuePosition } from "../matroska/cues.js";
 import type { OpenedTrack } from "../matroska/header.js";
@@ -18,18 +18,31 @@ export async function* framesOf(
   settled: SettledFrameOptions,
   closing: AbortSignal,
 ): AsyncGenerator<Frame> {
+  for await (const { frames } of frameBatchesOf(file, openedTracks, settled, false, closing)) {
+    // Popped, so each frame is let go as it is handed over.
+    const pending = frames.reverse();
+    for (let frame = pending.pop(); frame !== undefined; frame = pending.pop()) {
+      cancelIfStopped(settled, closing);
+      yield frame;
+    }
+  }
+}
+
+export async function* frameBatchesOf(
+  file: FrameFile,
+  openedTracks: readonly OpenedTrack[],
+  settled: SettledFrameOptions,
+  lend: boolean,
+  closing: AbortSignal,
+): AsyncGenerator<FrameBatch> {
   const { signal, unlink } = linkedSignal(settled.signal, closing);
   try {
     stopIfAborted(signal);
     if (openedTracks.length === 0) return;
     const claims = claimsOf(openedTracks);
-    for await (const { frames } of batchesOf(file, claims, settled, false, signal)) {
-      // Popped, so each frame is let go as it is handed over.
-      const pending = frames.reverse();
-      for (let frame = pending.pop(); frame !== undefined; frame = pending.pop()) {
-        stopIfAborted(signal);
-        yield frame;
-      }
+    for await (const batch of batchesOf(file, claims, settled, lend, signal)) {
+      stopIfAborted(signal);
+      yield batch;
     }
   } catch (error) {
     throw refusalOf(error, signal) ?? error;
@@ -38,25 +51,9 @@ export async function* framesOf(
   }
 }
 
-export async function* frameBatchesOf(
-  file: FrameFile,
-  openedTracks: readonly OpenedTrack[],
-  settled: SettledFrameOptions,
-  closing: AbortSignal,
-): AsyncGenerator<FrameBatch> {
-  const { signal, unlink } = linkedSignal(settled.signal, closing);
-  try {
-    stopIfAborted(signal);
-    if (openedTracks.length === 0) return;
-    const claims = claimsOf(openedTracks);
-    for await (const batch of batchesOf(file, claims, settled, true, signal)) {
-      stopIfAborted(signal);
-      yield batch;
-    }
-  } catch (error) {
-    throw refusalOf(error, signal) ?? error;
-  } finally {
-    unlink();
+export function cancelIfStopped(settled: SettledFrameOptions, closing: AbortSignal): void {
+  if (abortReason(settled.signal) !== null || abortReason(closing) !== null) {
+    throw new RefusalError("cancelled");
   }
 }
 
