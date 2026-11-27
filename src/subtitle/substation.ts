@@ -8,6 +8,14 @@ interface Script {
   format: Dialect;
 }
 
+type Dialect = keyof typeof DIALECTS;
+
+/** For each dialect, the prefix before the first column's value in a Dialogue line. */
+const DIALECTS = {
+  ass: { prefix: "" },
+  ssa: { prefix: "Marked=" },
+} as const;
+
 export function substationScript(track: Track): Script | null {
   if (track.codecPrivate === null) return null;
   const bytes = track.codecPrivate;
@@ -38,8 +46,6 @@ export function startSubstation({ bytes: script, format }: Script, out: Spool): 
   };
   return { add, end };
 }
-
-type Dialect = keyof typeof DIALECTS;
 
 interface QueuedDialogue extends Dialogue {
   arrival: number;
@@ -92,12 +98,6 @@ class ReadOrder {
 const CS_PER_SECOND = 100;
 
 const LAST_SUBSTATION_CS = 10 * 3600 * CS_PER_SECOND - 1;
-
-/** For each dialect, the prefix before the first column's value in a Dialogue line. */
-const DIALECTS = {
-  ass: { prefix: "" },
-  ssa: { prefix: "Marked=" },
-} as const;
 
 /** H:MM:SS.CC, whose hours the ten-hour cap keeps to one digit. */
 const TIME_BYTES = 10;

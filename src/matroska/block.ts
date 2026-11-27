@@ -70,6 +70,10 @@ export const FRAME_IDS: ReadonlySet<number> = new Set([
   ID.cluster.BLOCK_GROUP,
 ]);
 
+// readBlockFrame uses and releases it synchronously,
+// so calls that resume no scan can share it without mixing.
+const ONE_PASS = new GroupScan();
+
 /**
  * One frame of a block element as stored, null for a track `claims` does not hold, and why where it is not read.
  *
@@ -214,12 +218,10 @@ const MAX_BLOCK_HEAD_BYTES = E.MAX_VINT_BYTES + TIME_AND_FLAGS_BYTES;
 
 const BLOCK_GROUP_PROBE_BYTES = 256;
 
-// What reads into these three is synchronous, so reusing them mixes no reads.
+// What reads into these two is synchronous, so reusing them mixes no reads.
 const HEAD = { trackNumber: 0, numberBytes: 0 };
 
 const INNER = E.elementCursor();
-
-const ONE_PASS = new GroupScan();
 
 // On the browser bundle's path, so `Buffer.readInt16BE` is not available.
 const relTicksAt = (bytes: Uint8Array, start: number): number =>

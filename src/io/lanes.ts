@@ -6,6 +6,9 @@ type Gathered<T extends readonly Task[]> = {
 
 type Task = () => Promise<unknown>;
 
+/** Answers whether to go on; false stops every lane. */
+type Each<T> = (item: T) => Promise<boolean>;
+
 export class HaltableQueue<T> {
   #items: T[] = [];
   #closed = false;
@@ -101,9 +104,6 @@ export async function joinOrAbort(
     if (one.status === "rejected") throw one.reason as Error;
   }
 }
-
-/** Answers whether to go on; false stops every lane. */
-type Each<T> = (item: T) => Promise<boolean>;
 
 async function runWorkers<T>(
   take: () => Promise<T | null>,
