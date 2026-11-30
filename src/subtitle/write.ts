@@ -1,13 +1,13 @@
-import type { Container } from "../container/contract.js";
-import type { Frame, FrameBatch, FrameOptions } from "../frames/contract.js";
-import { BATCH_READS } from "../frames/seam.js";
-import type { Bytes, Track } from "../vocabulary.js";
-import type { SubtitleFile, SubtitleFormat, SubtitlePiece } from "./contract.js";
-import { type Assembler, Spool } from "./spool.js";
-import { startSrt } from "./srt.js";
-import { startSubstation, substationScript } from "./substation.js";
-import { startSup } from "./sup.js";
-import { startMatroskaVtt, startVtt } from "./vtt.js";
+import type { Container } from "../container/contract.ts";
+import type { Frame, FrameBatch, FrameOptions } from "../frames/contract.ts";
+import { BATCH_READS } from "../frames/seam.ts";
+import type { Bytes, Track } from "../vocabulary.ts";
+import type { SubtitleFile, SubtitleFormat, SubtitlePiece } from "./contract.ts";
+import { type Assembler, Spool } from "./spool.ts";
+import { startSrt } from "./srt.ts";
+import { startSubstation, substationScript } from "./substation.ts";
+import { startSup } from "./sup.ts";
+import { startMatroskaVtt, startVtt } from "./vtt.ts";
 
 export interface SubtitleOptions extends FrameOptions {
   /**

@@ -52,7 +52,7 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "build": "tsx build.ts",
+    "build": "node build.ts",
     "lint": "biome check --error-on-warnings . && tsc -p tsconfig.json",
     "format": "biome check --write .",
     "check:package": "publint --strict && attw --pack . --profile esm-only",
@@ -63,7 +63,6 @@
     "@biomejs/biome": "^2.6.8",
     "@types/node": "^22.20.1",
     "publint": "^0.3.24",
-    "tsx": "^4.23.13",
     "typescript": "^6.0.3"
   },
   "packageManager": "pnpm@12.23.0"

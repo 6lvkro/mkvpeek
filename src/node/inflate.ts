@@ -1,5 +1,5 @@
 import { inflateSync } from "node:zlib";
-import type { Inflate } from "../io/source.js";
+import type { Inflate } from "../io/source.ts";
 
 export const inflateByZlib: Inflate = async (deflated, most) => {
   const zlibOptions = { maxOutputLength: most };

@@ -1,6 +1,6 @@
-import type { Frame } from "../frames/contract.js";
-import type { Bytes } from "../vocabulary.js";
-import { ENCODER } from "./text.js";
+import type { Frame } from "../frames/contract.ts";
+import type { Bytes } from "../vocabulary.ts";
+import { ENCODER } from "./text.ts";
 
 /** Writes a track's file into a spool, its head as soon as it starts. */
 export interface Assembler {

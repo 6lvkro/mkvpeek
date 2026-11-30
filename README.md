@@ -30,7 +30,7 @@ mkvpeek is timed inside a running Node process, from the open to the first subti
 npm install mkvpeek
 ```
 
-Node 22.13 or later, no other dependencies.
+Node 22.13 or later, TypeScript 5.0 or later for its types, no other dependencies.
 In the browser, `mkvpeek/browser` is the same reader minus file paths.
 
 | Reads                        | Chrome, Edge | Firefox | Safari |

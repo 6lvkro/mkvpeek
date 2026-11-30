@@ -1,4 +1,4 @@
-import type { Abortable } from "../vocabulary.js";
+import type { Abortable } from "../vocabulary.ts";
 
 /** Its times are on the file's timeline, in milliseconds that are not rounded. */
 export interface Frame {

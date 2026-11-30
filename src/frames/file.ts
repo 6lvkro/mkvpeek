@@ -1,6 +1,6 @@
-import type { CueIndex } from "../matroska/cues.js";
-import type { OpenedSegment } from "../matroska/header.js";
-import type { Timeline } from "./timeline.js";
+import type { CueIndex } from "../matroska/cues.ts";
+import type { OpenedSegment } from "../matroska/header.ts";
+import type { Timeline } from "./timeline.ts";
 
 /** Its timeline and cues are bought when first asked, and kept. */
 export interface FrameFile extends OpenedSegment {

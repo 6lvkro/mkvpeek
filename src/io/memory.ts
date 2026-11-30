@@ -1,4 +1,4 @@
-import { available, type Source } from "./source.js";
+import { available, type Source } from "./source.ts";
 
 export function memorySource(bytes: ArrayBufferView | ArrayBuffer): Source {
   const held = ArrayBuffer.isView(bytes)

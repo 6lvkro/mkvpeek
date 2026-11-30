@@ -1,6 +1,6 @@
-import * as E from "./ebml.js";
-import { abortReason } from "./io/abort.js";
-import { RefusalError } from "./vocabulary.js";
+import * as E from "./ebml.ts";
+import { abortReason } from "./io/abort.ts";
+import { RefusalError } from "./vocabulary.ts";
 
 export function refusalOf(cause: unknown, signal: AbortSignal | undefined): RefusalError | null {
   if (abortReason(signal) !== null) return new RefusalError("cancelled");

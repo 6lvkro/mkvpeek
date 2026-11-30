@@ -1,8 +1,8 @@
-import type { Element, OpenElement, Window } from "../ebml.js";
-import * as E from "../ebml.js";
-import type { Source } from "../io/source.js";
-import { heldOrRead } from "../io/windows.js";
-import { ID } from "./ids.js";
+import type { Element, OpenElement, Window } from "../ebml.ts";
+import * as E from "../ebml.ts";
+import type { Source } from "../io/source.ts";
+import { heldOrRead } from "../io/windows.ts";
+import { ID } from "./ids.ts";
 
 export interface Located {
   source: Source;

@@ -4,13 +4,13 @@
  * The examples for URLs and bytes are in the browser entry's docs, under the same names.
  */
 
-import type { Container, Listing } from "../container/contract.js";
-import { openWith, type Platform, peekWith } from "../container/open.js";
-import type { OpenedSource, Target } from "../container/target.js";
-import { isHttpUrl, namesAuthority, urlSource } from "../io/http.js";
-import type { Abortable } from "../vocabulary.js";
-import { fileSource } from "./file.js";
-import { inflateByZlib } from "./inflate.js";
+import type { Container, Listing } from "../container/contract.ts";
+import { openWith, type Platform, peekWith } from "../container/open.ts";
+import type { OpenedSource, Target } from "../container/target.ts";
+import { isHttpUrl, namesAuthority, urlSource } from "../io/http.ts";
+import type { Abortable } from "../vocabulary.ts";
+import { fileSource } from "./file.ts";
+import { inflateByZlib } from "./inflate.ts";
 
 /**
  * Peeks at a container's track list.

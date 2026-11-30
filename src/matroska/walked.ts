@@ -1,8 +1,8 @@
-import type { Element, OpenElement, Window } from "../ebml.js";
-import * as E from "../ebml.js";
-import type { Job } from "../io/lanes.js";
-import type { ByteRange, SizedSource, WalkFetch } from "../io/source.js";
-import { heldOrRead, holds, type Loaned, type WindowPool, windowPool } from "../io/windows.js";
+import type { Element, OpenElement, Window } from "../ebml.ts";
+import * as E from "../ebml.ts";
+import type { Job } from "../io/lanes.ts";
+import type { ByteRange, SizedSource, WalkFetch } from "../io/source.ts";
+import { heldOrRead, holds, type Loaned, type WindowPool, windowPool } from "../io/windows.ts";
 import {
   type BlockFrame,
   type BlockRefusal,
@@ -14,10 +14,10 @@ import {
   skipsUnclaimed,
   undoneFrame,
   type WindowFinder,
-} from "./block.js";
-import { CLUSTER_PROBE_BYTES, hopTopLevel, type Located, readClusterTicks } from "./chain.js";
-import type { CuePosition } from "./cues.js";
-import { ID } from "./ids.js";
+} from "./block.ts";
+import { CLUSTER_PROBE_BYTES, hopTopLevel, type Located, readClusterTicks } from "./chain.ts";
+import type { CuePosition } from "./cues.ts";
+import { ID } from "./ids.ts";
 
 /** The cluster a walk takes over at from another read, and the body offset its blocks must lie past. */
 export type WalkFrom = Pick<CuePosition, "clusterPos" | "relPos">;

@@ -1,8 +1,8 @@
-import type { Element, Window } from "../ebml.js";
-import * as E from "../ebml.js";
-import { fetchedOptional, type Segment } from "./chain.js";
-import type { OpenedSegment } from "./header.js";
-import { ID } from "./ids.js";
+import type { Element, Window } from "../ebml.ts";
+import * as E from "../ebml.ts";
+import { fetchedOptional, type Segment } from "./chain.ts";
+import type { OpenedSegment } from "./header.ts";
+import { ID } from "./ids.ts";
 
 /** Each track's cue points, by TrackNumber. */
 export type CueIndex = Map<number, CuePosition[]>;

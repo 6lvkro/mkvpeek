@@ -1,17 +1,17 @@
-import type { Element, Window } from "../ebml.js";
-import * as E from "../ebml.js";
-import type { ByteRange } from "../io/source.js";
-import type { WindowIndex } from "../io/windows.js";
+import type { Element, Window } from "../ebml.ts";
+import * as E from "../ebml.ts";
+import type { ByteRange } from "../io/source.ts";
+import type { WindowIndex } from "../io/windows.ts";
 import {
   FRAME_IDS,
   type FrameClaim,
   readBlockFrame,
   relTicksIfTrack,
   type StoredFrame,
-} from "./block.js";
-import { CLUSTER_PROBE_BYTES, readClusterTicks, readsAs } from "./chain.js";
-import type { CuePosition } from "./cues.js";
-import { ID } from "./ids.js";
+} from "./block.ts";
+import { CLUSTER_PROBE_BYTES, readClusterTicks, readsAs } from "./chain.ts";
+import type { CuePosition } from "./cues.ts";
+import { ID } from "./ids.ts";
 
 export interface LocatedBlock {
   blockAt: number;

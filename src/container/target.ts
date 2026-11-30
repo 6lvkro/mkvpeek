@@ -1,7 +1,7 @@
-import { urlSource } from "../io/http.js";
-import { memorySource } from "../io/memory.js";
-import { available, type Source, TRIPS, type Trip } from "../io/source.js";
-import { RefusalError } from "../vocabulary.js";
+import { urlSource } from "../io/http.ts";
+import { memorySource } from "../io/memory.ts";
+import { available, type Source, TRIPS, type Trip } from "../io/source.ts";
+import { RefusalError } from "../vocabulary.ts";
 
 /** A path (Node) or URL string, bytes in hand, or a {@linkcode Source} opened by the caller. */
 export type Target = Source | ArrayBufferView | ArrayBuffer | string;

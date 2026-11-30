@@ -1,14 +1,14 @@
-import { abortReason, linkedSignal, stopIfAborted, watchOver } from "../io/abort.js";
-import type { CuePosition } from "../matroska/cues.js";
-import type { OpenedTrack } from "../matroska/header.js";
-import { refusalOf } from "../refusal.js";
-import { type RefusalCode, RefusalError } from "../vocabulary.js";
-import { type ClaimsByNumber, claimFor, type TrackClaim } from "./claim.js";
-import type { Frame, FrameBatch, FrameFinder, FrameVia } from "./contract.js";
-import type { FrameFile } from "./file.js";
-import { framesByIndex, type IndexedGroup } from "./indexed.js";
-import type { SettledFrameOptions } from "./tuning.js";
-import { framesByWalk } from "./walk.js";
+import { abortReason, linkedSignal, stopIfAborted, watchOver } from "../io/abort.ts";
+import type { CuePosition } from "../matroska/cues.ts";
+import type { OpenedTrack } from "../matroska/header.ts";
+import { refusalOf } from "../refusal.ts";
+import { type RefusalCode, RefusalError } from "../vocabulary.ts";
+import { type ClaimsByNumber, claimFor, type TrackClaim } from "./claim.ts";
+import type { Frame, FrameBatch, FrameFinder, FrameVia } from "./contract.ts";
+import type { FrameFile } from "./file.ts";
+import { framesByIndex, type IndexedGroup } from "./indexed.ts";
+import type { SettledFrameOptions } from "./tuning.ts";
+import { framesByWalk } from "./walk.ts";
 
 export async function* framesOf(
   file: FrameFile,

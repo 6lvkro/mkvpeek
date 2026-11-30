@@ -1,6 +1,6 @@
-import { givenSignal } from "../io/abort.js";
-import type { Trip, WalkFetch } from "../io/source.js";
-import type { FrameOptions, FramePreset, FrameVia, IndexFetch } from "./contract.js";
+import { givenSignal } from "../io/abort.ts";
+import type { Trip, WalkFetch } from "../io/source.ts";
+import type { FrameOptions, FramePreset, FrameVia, IndexFetch } from "./contract.ts";
 
 export interface SettledFrameOptions {
   via: FrameVia;

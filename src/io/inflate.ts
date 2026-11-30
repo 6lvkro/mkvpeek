@@ -1,4 +1,4 @@
-import type { Inflate } from "./source.js";
+import type { Inflate } from "./source.ts";
 
 export const inflateByStream: Inflate = async (deflated, most) => {
   const inflating = new DecompressionStream("deflate");

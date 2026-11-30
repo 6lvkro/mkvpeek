@@ -1,4 +1,4 @@
-import { available, type Source, type Trip } from "./source.js";
+import { available, type Source, type Trip } from "./source.ts";
 
 export interface BlobOptions {
   /** @defaultValue "local" */

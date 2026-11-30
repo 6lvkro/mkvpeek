@@ -1,6 +1,6 @@
-import type { Undo } from "../matroska/encoding.js";
-import type { OpenedTrack } from "../matroska/header.js";
-import type { Track, TrackType } from "../vocabulary.js";
+import type { Undo } from "../matroska/encoding.ts";
+import type { OpenedTrack } from "../matroska/header.ts";
+import type { Track, TrackType } from "../vocabulary.ts";
 
 export type ClaimsByNumber = ReadonlyMap<number, TrackClaim>;
 

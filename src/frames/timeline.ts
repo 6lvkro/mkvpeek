@@ -1,7 +1,7 @@
-import type { BlockFrame } from "../matroska/block.js";
-import { msOfTicks, type OpenedTrack } from "../matroska/header.js";
-import { type ContainerInfo, RefusalError, type TrackType } from "../vocabulary.js";
-import type { Frame } from "./contract.js";
+import type { BlockFrame } from "../matroska/block.ts";
+import { msOfTicks, type OpenedTrack } from "../matroska/header.ts";
+import { type ContainerInfo, RefusalError, type TrackType } from "../vocabulary.ts";
+import type { Frame } from "./contract.ts";
 
 export interface Timeline {
   nsPerTick: number;

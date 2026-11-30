@@ -1,13 +1,13 @@
-import type { Watch } from "../io/abort.js";
-import { inOrder } from "../io/lanes.js";
-import type { WalkFetch } from "../io/source.js";
-import type { BlockFrame } from "../matroska/block.js";
-import { type ClusterWalk, clusterJobs, type WalkFrom } from "../matroska/walked.js";
-import { RefusalError } from "../vocabulary.js";
-import type { ClaimsByNumber, TrackClaim } from "./claim.js";
-import type { Frame } from "./contract.js";
-import type { FrameFile } from "./file.js";
-import { frameOn } from "./timeline.js";
+import type { Watch } from "../io/abort.ts";
+import { inOrder } from "../io/lanes.ts";
+import type { WalkFetch } from "../io/source.ts";
+import type { BlockFrame } from "../matroska/block.ts";
+import { type ClusterWalk, clusterJobs, type WalkFrom } from "../matroska/walked.ts";
+import { RefusalError } from "../vocabulary.ts";
+import type { ClaimsByNumber, TrackClaim } from "./claim.ts";
+import type { Frame } from "./contract.ts";
+import type { FrameFile } from "./file.ts";
+import { frameOn } from "./timeline.ts";
 
 /**
  * Hands over the chosen tracks' frames cluster by cluster, in file order.

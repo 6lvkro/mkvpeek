@@ -1,5 +1,5 @@
-import type { Frame } from "../frames/contract.js";
-import type { Assembler, Spool } from "./spool.js";
+import type { Frame } from "../frames/contract.ts";
+import type { Assembler, Spool } from "./spool.ts";
 
 export function startSup(out: Spool): Assembler {
   const add = (frame: Frame) => {

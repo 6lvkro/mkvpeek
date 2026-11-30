@@ -1,12 +1,12 @@
-import { isGrammarError, type Window } from "../ebml.js";
-import { stopIfAborted, type Watch } from "../io/abort.js";
-import { gathered } from "../io/lanes.js";
-import { available, type ByteRange, type SizedSource } from "../io/source.js";
-import { coalesceAcross, fetchSpans, holds, StoneIndex, WindowIndex } from "../io/windows.js";
-import { lentFrame, plainFrame, undoneFrame } from "../matroska/block.js";
-import { CLUSTER_PROBE_BYTES } from "../matroska/chain.js";
-import type { CueIndex, CuePosition } from "../matroska/cues.js";
-import type { OpenedTrack } from "../matroska/header.js";
+import { isGrammarError, type Window } from "../ebml.ts";
+import { stopIfAborted, type Watch } from "../io/abort.ts";
+import { gathered } from "../io/lanes.ts";
+import { available, type ByteRange, type SizedSource } from "../io/source.ts";
+import { coalesceAcross, fetchSpans, holds, StoneIndex, WindowIndex } from "../io/windows.ts";
+import { lentFrame, plainFrame, undoneFrame } from "../matroska/block.ts";
+import { CLUSTER_PROBE_BYTES } from "../matroska/chain.ts";
+import type { CueIndex, CuePosition } from "../matroska/cues.ts";
+import type { OpenedTrack } from "../matroska/header.ts";
 import {
   blockShortfall,
   type LocatedBlock,
@@ -15,12 +15,12 @@ import {
   planBlockRanges,
   planProbes,
   readLocatedFrame,
-} from "../matroska/indexed.js";
-import { RefusalError } from "../vocabulary.js";
-import { type ClaimsByNumber, claimFor, type TrackClaim, vouchable } from "./claim.js";
-import type { Frame, IndexFetch } from "./contract.js";
-import type { FrameFile } from "./file.js";
-import { frameOn, type Timeline } from "./timeline.js";
+} from "../matroska/indexed.ts";
+import { RefusalError } from "../vocabulary.ts";
+import { type ClaimsByNumber, claimFor, type TrackClaim, vouchable } from "./claim.ts";
+import type { Frame, IndexFetch } from "./contract.ts";
+import type { FrameFile } from "./file.ts";
+import { frameOn, type Timeline } from "./timeline.ts";
 
 /** A group's frames, and the cue of the last, which every later frame lies past. */
 export interface IndexedGroup {

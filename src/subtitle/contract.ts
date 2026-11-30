@@ -1,4 +1,4 @@
-import type { Bytes, Track } from "../vocabulary.js";
+import type { Bytes, Track } from "../vocabulary.ts";
 
 /** The next bytes of a track's file. */
 export type SubtitlePiece = SubtitleFile;

@@ -1,5 +1,5 @@
-import type { Track } from "../vocabulary.js";
-import type { FrameBatch, FrameOptions } from "./contract.js";
+import type { Track } from "../vocabulary.ts";
+import type { FrameBatch, FrameOptions } from "./contract.ts";
 
 export type BatchRead = (tracks: readonly Track[], options: FrameOptions) => BatchReading;
 

@@ -1,7 +1,7 @@
-import type { Element, Window } from "../ebml.js";
-import * as E from "../ebml.js";
-import { HEAD_BYTES, type Inflate, type Source } from "../io/source.js";
-import { heldOrRead, windowAt } from "../io/windows.js";
+import type { Element, Window } from "../ebml.ts";
+import * as E from "../ebml.ts";
+import { HEAD_BYTES, type Inflate, type Source } from "../io/source.ts";
+import { heldOrRead, windowAt } from "../io/windows.ts";
 import {
   type ContainerInfo,
   RefusalError,
@@ -9,7 +9,7 @@ import {
   type TrackFlags,
   type TrackTag,
   type TrackType,
-} from "../vocabulary.js";
+} from "../vocabulary.ts";
 import {
   CLUSTER_PROBE_BYTES,
   fetchAt,
@@ -22,9 +22,9 @@ import {
   readsAs,
   readTopLevel,
   type Segment,
-} from "./chain.js";
-import { type ContentEncoding, encodingsIn, type Undo, undoFor } from "./encoding.js";
-import { ID } from "./ids.js";
+} from "./chain.ts";
+import { type ContentEncoding, encodingsIn, type Undo, undoFor } from "./encoding.ts";
+import { ID } from "./ids.ts";
 
 export interface OpenedSegment extends Located {
   openedTracks: OpenedTrack[];

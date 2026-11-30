@@ -1,7 +1,7 @@
-import type { Element, Window } from "../ebml.js";
-import * as E from "../ebml.js";
-import type { Undo } from "./encoding.js";
-import { ID } from "./ids.js";
+import type { Element, Window } from "../ebml.ts";
+import * as E from "../ebml.ts";
+import type { Undo } from "./encoding.ts";
+import { ID } from "./ids.ts";
 
 /** How a chosen track's frames are undone. */
 export interface FrameClaim {

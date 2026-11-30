@@ -1,6 +1,6 @@
-import type { AsyncDisposal } from "../disposal.js";
-import type { Frame, FrameOptions } from "../frames/contract.js";
-import type { Abortable, Attachment, ContainerInfo, Track } from "../vocabulary.js";
+import type { AsyncDisposal } from "../disposal.ts";
+import type { Frame, FrameOptions } from "../frames/contract.ts";
+import type { Abortable, Attachment, ContainerInfo, Track } from "../vocabulary.ts";
 
 /**
  * A container opened for its tracks' frames.

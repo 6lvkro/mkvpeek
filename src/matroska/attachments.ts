@@ -1,10 +1,10 @@
-import type { Element, Window } from "../ebml.js";
-import * as E from "../ebml.js";
-import { heldOrRead } from "../io/windows.js";
-import type { Attachment } from "../vocabulary.js";
-import { type Located, probed, readsAs, readTopLevel } from "./chain.js";
-import type { OpenedSegment } from "./header.js";
-import { ID } from "./ids.js";
+import type { Element, Window } from "../ebml.ts";
+import * as E from "../ebml.ts";
+import { heldOrRead } from "../io/windows.ts";
+import type { Attachment } from "../vocabulary.ts";
+import { type Located, probed, readsAs, readTopLevel } from "./chain.ts";
+import type { OpenedSegment } from "./header.ts";
+import { ID } from "./ids.ts";
 
 /** What each attached file states of itself, its bytes left where they are. */
 export async function readAttachments(

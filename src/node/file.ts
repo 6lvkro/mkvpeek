@@ -1,8 +1,8 @@
 import type { Stats } from "node:fs";
 import { type FileHandle, open, statfs } from "node:fs/promises";
 
-import { available, LARGE_READ_BYTES, lend, type Source } from "../io/source.js";
-import { RefusalError } from "../vocabulary.js";
+import { available, LARGE_READ_BYTES, lend, type Source } from "../io/source.ts";
+import { RefusalError } from "../vocabulary.ts";
 
 export async function fileSource(path: string): Promise<Source & { close(): Promise<void> }> {
   // On a mount each is a round trip, so statfs goes out while the open is awaited.

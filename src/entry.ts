@@ -1,8 +1,8 @@
-import type { Container, Listing } from "./container/contract.js";
-import { openWith, type Platform, peekWith } from "./container/open.js";
-import { type Target, viaUrl } from "./container/target.js";
-import { inflateByStream } from "./io/inflate.js";
-import type { Abortable } from "./vocabulary.js";
+import type { Container, Listing } from "./container/contract.ts";
+import { openWith, type Platform, peekWith } from "./container/open.ts";
+import { type Target, viaUrl } from "./container/target.ts";
+import { inflateByStream } from "./io/inflate.ts";
+import type { Abortable } from "./vocabulary.ts";
 
 /**
  * Reads only the header, answers every type of track in one array,

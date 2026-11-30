@@ -1,6 +1,6 @@
-import { RefusalError } from "../vocabulary.js";
-import { abortReason, givenSignal, linkedSignal } from "./abort.js";
-import { available, type ByteRange, HEAD_BYTES, lend, type Source } from "./source.js";
+import { RefusalError } from "../vocabulary.ts";
+import { abortReason, givenSignal, linkedSignal } from "./abort.ts";
+import { available, type ByteRange, HEAD_BYTES, lend, type Source } from "./source.ts";
 
 export interface UrlOptions {
   /**

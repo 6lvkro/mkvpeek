@@ -1,4 +1,4 @@
-import { linkedSignal, onAbort, stopIfAborted, untilAborted } from "./abort.js";
+import { linkedSignal, onAbort, stopIfAborted, untilAborted } from "./abort.ts";
 
 export type Job<R> = { run: () => Promise<R> } | { answer: R };
 

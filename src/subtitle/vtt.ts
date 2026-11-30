@@ -1,6 +1,6 @@
-import type { Frame } from "../frames/contract.js";
-import type { Assembler, Spool } from "./spool.js";
-import { CR, clockFields, LF, MS_PER_SECOND, padded, timesOf } from "./text.js";
+import type { Frame } from "../frames/contract.ts";
+import type { Assembler, Spool } from "./spool.ts";
+import { CR, clockFields, LF, MS_PER_SECOND, padded, timesOf } from "./text.ts";
 
 export function startVtt(out: Spool): Assembler {
   out.write("WEBVTT\n");

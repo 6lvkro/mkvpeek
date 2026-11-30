@@ -1,14 +1,14 @@
-import type { Window } from "../ebml.js";
-import * as E from "../ebml.js";
-import { stopIfAborted } from "./abort.js";
-import { inParallel } from "./lanes.js";
+import type { Window } from "../ebml.ts";
+import * as E from "../ebml.ts";
+import { stopIfAborted } from "./abort.ts";
+import { inParallel } from "./lanes.ts";
 import {
   available,
   type ByteRange,
   LARGE_READ_BYTES,
   type SizedSource,
   type Source,
-} from "./source.js";
+} from "./source.ts";
 
 export interface WindowPool {
   /** A lease when the width fits the threshold and a slot. */

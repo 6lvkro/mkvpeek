@@ -1,4 +1,4 @@
-import type { Frame } from "../frames/contract.js";
+import type { Frame } from "../frames/contract.ts";
 
 interface Elapsed {
   hours: number;

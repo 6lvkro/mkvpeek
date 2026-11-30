@@ -1,9 +1,9 @@
 /** zlib and header stripping are undone; encryption and the other compressions are not. */
 
-import type { Element, Window } from "../ebml.js";
-import * as E from "../ebml.js";
-import type { Inflate } from "../io/source.js";
-import { ID } from "./ids.js";
+import type { Element, Window } from "../ebml.ts";
+import * as E from "../ebml.ts";
+import type { Inflate } from "../io/source.ts";
+import { ID } from "./ids.ts";
 
 export interface ContentEncoding {
   scope: number;

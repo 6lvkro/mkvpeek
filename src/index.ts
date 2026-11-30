@@ -1,7 +1,7 @@
-export type { Container, Listing } from "./container/contract.js";
-export type { Target } from "./container/target.js";
-export type { AsyncDisposal } from "./disposal.js";
-export { openContainer, peekTracks } from "./entry.js";
+export type { Container, Listing } from "./container/contract.ts";
+export type { Target } from "./container/target.ts";
+export type { AsyncDisposal } from "./disposal.ts";
+export { openContainer, peekTracks } from "./entry.ts";
 export type {
   Frame,
   FrameFinder,
@@ -10,14 +10,14 @@ export type {
   FrameProgress,
   FrameTuning,
   FrameVia,
-} from "./frames/contract.js";
-export type { BlobOptions } from "./io/blob.js";
-export { blobSource } from "./io/blob.js";
-export type { UrlOptions } from "./io/http.js";
-export { urlSource } from "./io/http.js";
-export type { ByteRange, Source, Trip } from "./io/source.js";
-export type { SubtitleFile, SubtitleFormat, SubtitlePiece } from "./subtitle/contract.js";
-export type { SubtitleOptions } from "./subtitle/write.js";
+} from "./frames/contract.ts";
+export type { BlobOptions } from "./io/blob.ts";
+export { blobSource } from "./io/blob.ts";
+export type { UrlOptions } from "./io/http.ts";
+export { urlSource } from "./io/http.ts";
+export type { ByteRange, Source, Trip } from "./io/source.ts";
+export type { SubtitleFile, SubtitleFormat, SubtitlePiece } from "./subtitle/contract.ts";
+export type { SubtitleOptions } from "./subtitle/write.ts";
 export {
   subtitleFile,
   subtitleFiles,
@@ -25,7 +25,7 @@ export {
   subtitleStream,
   subtitleStreams,
   writtenFormats,
-} from "./subtitle/write.js";
+} from "./subtitle/write.ts";
 export type {
   Abortable,
   Attachment,
@@ -36,5 +36,5 @@ export type {
   TrackFlags,
   TrackTag,
   TrackType,
-} from "./vocabulary.js";
-export { RefusalError, worthFallback } from "./vocabulary.js";
+} from "./vocabulary.ts";
+export { RefusalError, worthFallback } from "./vocabulary.ts";

@@ -1,11 +1,11 @@
-import { disposable } from "../disposal.js";
-import { claimFor } from "../frames/claim.js";
-import type { Frame, FrameOptions } from "../frames/contract.js";
-import type { Bought, FrameFile } from "../frames/file.js";
-import { cancelIfStopped, frameBatchesOf, framesOf } from "../frames/read.js";
-import { BATCH_READS, type BatchRead } from "../frames/seam.js";
-import { timelineOf } from "../frames/timeline.js";
-import { settledFrameOptions } from "../frames/tuning.js";
+import { disposable } from "../disposal.ts";
+import { claimFor } from "../frames/claim.ts";
+import type { Frame, FrameOptions } from "../frames/contract.ts";
+import type { Bought, FrameFile } from "../frames/file.ts";
+import { cancelIfStopped, frameBatchesOf, framesOf } from "../frames/read.ts";
+import { BATCH_READS, type BatchRead } from "../frames/seam.ts";
+import { timelineOf } from "../frames/timeline.ts";
+import { settledFrameOptions } from "../frames/tuning.ts";
 import {
   abortReason,
   givenSignal,
@@ -13,20 +13,20 @@ import {
   linkedSignal,
   stopIfAborted,
   untilAborted,
-} from "../io/abort.js";
-import type { Inflate, Source } from "../io/source.js";
-import { readAttachments } from "../matroska/attachments.js";
-import { readCues } from "../matroska/cues.js";
+} from "../io/abort.ts";
+import type { Inflate, Source } from "../io/source.ts";
+import { readAttachments } from "../matroska/attachments.ts";
+import { readCues } from "../matroska/cues.ts";
 import {
   type OpenedSegment,
   type OpenedTrack,
   openSegment,
   readFirstClusterTicks,
-} from "../matroska/header.js";
-import { refusalOf } from "../refusal.js";
-import type { Abortable, Attachment, ContainerInfo, Track } from "../vocabulary.js";
-import type { Container, Listing } from "./contract.js";
-import { leaseOf, type Opener, type Target, type TargetLease } from "./target.js";
+} from "../matroska/header.ts";
+import { refusalOf } from "../refusal.ts";
+import type { Abortable, Attachment, ContainerInfo, Track } from "../vocabulary.ts";
+import type { Container, Listing } from "./contract.ts";
+import { leaseOf, type Opener, type Target, type TargetLease } from "./target.ts";
 
 /** What the Node and browser entries do differently. */
 export interface Platform {
