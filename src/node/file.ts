@@ -38,17 +38,17 @@ export async function fileSource(path: string): Promise<Source & { close(): Prom
   return { size, read, close, trip };
 }
 
-const NETWORK_MAGIC: ReadonlySet<number> = new Set([
-  0x6969, // NFS
-  0xff534d42, // CIFS
-  0xfe534d42, // SMB2
-  0x517b, // SMB
-  0x01021997, // 9P
-  0x00c36400, // Ceph
-  0x7461636f, // OCFS2
-  0x5346414f, // AFS
-  0x6b414653, // kAFS
-]);
+const NETWORK_MAGIC: Readonly<Record<string, number>> = {
+  NFS: 0x6969,
+  CIFS: 0xff534d42,
+  SMB2: 0xfe534d42,
+  SMB: 0x517b,
+  "9P": 0x01021997,
+  Ceph: 0x00c36400,
+  OCFS2: 0x7461636f,
+  AFS: 0x5346414f,
+  kAFS: 0x6b414653,
+};
 
 /**
  * Failures to open that only fixing the path cures.
@@ -81,7 +81,7 @@ async function sizeOfFile(handle: FileHandle, path: string): Promise<number> {
 /** A check whose only purpose is the per-trip tuning. */
 async function isLocalDisk(path: string): Promise<boolean> {
   try {
-    return !NETWORK_MAGIC.has((await statfs(path)).type);
+    return !Object.values(NETWORK_MAGIC).includes((await statfs(path)).type);
   } catch {
     return true;
   }
