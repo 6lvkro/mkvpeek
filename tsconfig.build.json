@@ -5,8 +5,7 @@
     "allowJs": false,
     "rootDir": "src",
     "outDir": "dist",
-    "declaration": true,
-    "sourceMap": false
+    "declaration": true
   },
   "include": ["src"]
 }

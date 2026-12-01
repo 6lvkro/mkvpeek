@@ -12,7 +12,6 @@
     "rewriteRelativeImportExtensions": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "rootDir": ".",
     "allowJs": true
   },
   "include": ["src", "*.ts", "*.mjs"]
