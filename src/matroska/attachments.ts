@@ -6,7 +6,6 @@ import { type Located, probed, readsAs, readTopLevel } from "./chain.ts";
 import type { OpenedSegment } from "./header.ts";
 import { ID } from "./ids.ts";
 
-/** What each attached file states of itself, its bytes left where they are. */
 export async function readAttachments(
   opened: OpenedSegment,
   signal: AbortSignal | undefined,
@@ -29,20 +28,14 @@ export async function readAttachments(
 }
 
 /**
- * Looks at one child and hands back the window the next child's head is read from.
- *
- * null fails the whole walk.
+ * Handles one child and returns the window to read the next child's head from.
+ * Returning null fails the whole traversal.
  */
 type Visit = (at: number, field: Element, window: Window) => Promise<Window | null>;
 
-/** The most an attached file's name, type, description or UID may take; a larger one is skipped. */
 const MAX_ATTACHED_FIELD_BYTES = 4096;
 
-/**
- * The runaway cap of an attachment walk.
- *
- * The list and the walk inside each file count apart, so the worst case is their product.
- */
+/** The list and each file's inner traversal are counted apart, so the worst case is their product. */
 const MAX_ATTACHMENT_CHILDREN = 4096;
 
 async function readAttachedFile(
@@ -84,18 +77,13 @@ async function readAttachedFile(
   return { file, window: last };
 }
 
-/**
- * Null past the bound.
- *
- * A child that cannot be read ends the walk, which returns its last window.
- */
 async function eachChildIn(
   located: Located,
   parent: Element,
   held: Window,
   signal: AbortSignal | undefined,
   visit: Visit,
-  /** How far a probe reads, letting the probe of an attachment's tail cover the next one's head. */
+  /** Lets the probe of an attachment's tail read the next one's head too. */
   reach = parent.next,
 ): Promise<Window | null> {
   const limit = Math.max(reach, parent.next);

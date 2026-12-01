@@ -11,38 +11,31 @@ import { startMatroskaVtt, startVtt } from "./vtt.ts";
 
 export interface SubtitleOptions extends FrameOptions {
   /**
-   * The formats to write.
+   * Throws a TypeError for a format it does not know.
    *
-   * An unknown one is a TypeError.
-   *
-   * @defaultValue the text ones, or every one when `tracks` is named
+   * @defaultValue the text formats, or every format when {@linkcode tracks} is given
    */
   formats?: readonly SubtitleFormat[];
   /**
-   * The tracks to choose from.
+   * Throws a TypeError for a track the container does not list.
    *
-   * A track the container does not list is a TypeError.
-   *
-   * @defaultValue every one `container.tracks` lists
+   * @defaultValue every track `container.tracks` lists
    */
   tracks?: readonly Track[];
 }
 
 /**
- * The format `subtitleFile` writes a track in,
- * one of ASS, SSA, SubRip, WebVTT (WebM's or mkvmerge's `S_TEXT/WEBVTT`), or a PGS track's .sup.
- *
- * Null for any other track, such as VobSub, a codec it does not know,
- * or a SubStation track whose `codecPrivate` is null.
+ * Returns the format {@linkcode subtitleFile} writes the track in.
+ * Returns null for a codec it does not write, such as VobSub,
+ * and for a SubStation track whose {@linkcode Track.codecPrivate|codecPrivate} is null.
  */
 export function subtitleFormat(track: Track): SubtitleFormat | null {
   return assemblyOf(track)?.format ?? null;
 }
 
 /**
- * Writes a track out as a file, from frames read for it that may hold other tracks' too.
- *
- * It answers null where `subtitleFormat` does.
+ * Writes the track as one file from frames already read. Frames of other tracks may be mixed in.
+ * Returns null where {@linkcode subtitleFormat} returns null.
  *
  * @example
  * const frames = await Array.fromAsync(container.frames([track]));
@@ -65,9 +58,8 @@ export function writtenFormats(options: SubtitleOptions = {}): readonly Subtitle
 }
 
 /**
- * Writes out every track of `tracks` whose format `formats` names and that `readable` answers true for, from one read.
- *
- * Where that read is refused, it throws the `RefusalError` and hands over no file.
+ * Writes the {@linkcode Container.readable|readable} tracks in `tracks` whose formats are in `formats`.
+ * One read covers them all. If that read is refused, it throws the `RefusalError` and hands over no file.
  *
  * @example
  * for (const { track, format, bytes } of await subtitleFiles(container)) use(track, format, bytes);
@@ -77,19 +69,18 @@ export async function subtitleFiles(
   options: SubtitleOptions = {},
 ): Promise<SubtitleFile[]> {
   const files: SubtitleFile[] = [];
-  // With no bound on a piece, the one piece each track ends with is its file.
+  // Pieces have no size cap here, so each track's single piece is the whole file.
   for await (const file of piecesOf(container, options, Infinity)) files.push(file);
   return files;
 }
 
 /**
- * Writes a track out as its frames come, for a file too large to hold whole.
+ * Writes the track as its frames arrive. Returns null for the same tracks as {@linkcode subtitleFile}.
  *
- * Null where `subtitleFormat` is.
- *
- * - It may hold a frame's bytes until the frames end, so the frame's buffer stays as given until then.
- * - The example's `walk` holds no Cues index, so streaming takes less memory.
- * - Where `frames` is refused, `bytes` throws the refusal after what it already handed over.
+ * - The stream may hold on to frame bytes until it ends, so do not change the frame buffers before then.
+ * - The example's `walk` holds no Cues index, so it uses less memory.
+ * - {@linkcode SubtitleFile.bytes|bytes} rethrows a refusal of `frames` after the pieces it already yielded.
+ * - SubStation is written in ReadOrder, as ffmpeg does, so a late line holds back the lines after it.
  *
  * @example
  * const sub = subtitleStream(track, container.frames([track], { via: "walk" }));
@@ -108,10 +99,9 @@ export function subtitleStream(
 }
 
 /**
- * Writes out the tracks `subtitleFiles` would, in pieces as `subtitleStream` does, from one read.
- *
- * A track's pieces come in order, between other tracks' pieces,
- * and a refusal can follow pieces already handed over.
+ * Writes the tracks {@linkcode subtitleFiles} would, in pieces as {@linkcode subtitleStream} does.
+ * All of them come from one read. Each track's pieces arrive in order, interleaved with other tracks' pieces.
+ * A refusal can follow pieces already yielded.
  *
  * @example
  * for await (const { track, format, bytes } of subtitleStreams(container)) use(track, format, bytes);
@@ -133,7 +123,6 @@ interface Assembly {
   start: (out: Spool) => Assembler;
 }
 
-/** A track's file as its frames come. */
 interface Draft {
   track: Track;
   format: SubtitleFormat;
@@ -153,7 +142,7 @@ const FORMATS = Object.keys(TEXTUAL) as readonly SubtitleFormat[];
 
 const TEXT_FORMATS: readonly SubtitleFormat[] = FORMATS.filter((format) => TEXTUAL[format]);
 
-/** What a stream gathers before it hands a piece on, as each piece costs its consumer a write. */
+/** The consumer makes one write per piece, so a stream gathers this much before it yields a piece. */
 const PIECE_BYTES = 64 * 1024;
 
 function piecesOf(
@@ -178,7 +167,7 @@ function chosen(container: Container, options: SubtitleOptions): Chosen[] {
   const named = formatsNamed(writtenFormats(options));
   const picked = new Map<number, Chosen>();
   for (const track of options.tracks ?? container.tracks) {
-    // A track the container does not list throws its TypeError before any format filters it.
+    // The TypeError for an unlisted track is thrown before tracks are filtered by format.
     if (!container.readable(track) || picked.has(track.index)) continue;
     const assembly = assemblyOf(track);
     if (assembly === null || !named.has(assembly.format)) continue;
@@ -255,7 +244,6 @@ async function* pieced(
   }
   for (const draft of drafts) {
     draft.assembler.end?.();
-    // A track that handed over nothing still comes out as one empty piece.
     if (draft.out.waiting > 0 || !handed.has(draft)) {
       yield pieceOf(draft);
       cancelIfStopped?.();

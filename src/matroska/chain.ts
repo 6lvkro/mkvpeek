@@ -8,22 +8,16 @@ export interface Located {
   source: Source;
   segment: Segment;
   head: Window;
-  /** Where each top-level element starts, as the head and its SeekHeads state. */
+  /** Where each top-level element starts, as stated by the head and its SeekHeads. */
   offsets: Map<number, number>;
 }
 
 export interface Segment {
-  /**
-   * The absolute offset of the Segment's first child.
-   *
-   * Every Seek and Cue position is relative to it.
-   */
   body: number;
   end: number;
   cut: boolean;
 }
 
-/** For a cluster, the window reaches its Timestamp. */
 interface TopLevelHop {
   at: number;
   el: Element | OpenElement;
@@ -59,7 +53,6 @@ export const fetchedOptional = <T>(
 export async function* hopTopLevel(
   located: Located,
   signal: AbortSignal | undefined,
-  /** A hop resumes past a sizeless cluster at the end the walk found. */
   from = located.segment.body,
 ): AsyncGenerator<TopLevelHop> {
   let pos = from;
@@ -73,11 +66,10 @@ export async function* hopTopLevel(
     if (isOpen) return;
     pos = el.next;
   }
-  // Even where the cut falls on an element boundary, a short Segment is not given out as whole.
+  // Even when the cut falls on an element boundary, a short Segment is not passed off as complete.
   if (located.segment.cut) throw new E.GrammarError();
 }
 
-/** In a sizeless cluster the search goes as far as the window reaches. */
 export function readClusterTicks(window: Window, cluster: Element | OpenElement): number | null {
   const end = "open" in cluster ? E.reachOf(window) : cluster.next;
   try {
@@ -125,8 +117,8 @@ export async function fetchAt(
 }
 
 /**
- * In a cut Segment, a top-level element running past the file's end is read as ending there,
- * so that its children up to the cut come out.
+ * In a truncated Segment, a top-level element that runs past the end of the file is read as ending there,
+ * so its children up to the cut are still read.
  */
 export function readTopLevel(window: Window, at: number, segment: Segment): ElementRead {
   const el = E.readElement(window, at);

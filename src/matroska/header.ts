@@ -33,7 +33,7 @@ export interface OpenedSegment extends Located {
 
 export interface OpenedTrack {
   track: Track;
-  /** Null where no encoding is applied, and false where this reader cannot undo it. */
+  /** Null when there is no encoding, and false when this reader cannot undo it. */
   undo: Undo | null | false;
 }
 
@@ -51,8 +51,8 @@ export async function openSegment(
   const ebml = E.readElement(head, 0);
   if (!readsAs(ebml, ID.root.EBML)) throw new RefusalError("not-matroska");
 
-  // A cut file's Segment states a size past the file's,
-  // so its head alone is read without the file size as its bound.
+  // A truncated file's Segment states a size larger than the file,
+  // so the Segment head alone is read without the file size as its bound.
   const unbounded = { ...head, fileSize: Number.POSITIVE_INFINITY };
   const segmentEl = E.readElement(unbounded, ebml.next);
   if (typeof segmentEl === "string") throw new RefusalError("malformed");
@@ -76,8 +76,8 @@ export async function openSegment(
   if (fetchedTracks === null) throw new RefusalError("malformed");
 
   const parsed = parseTracks(fetchedTracks.window, fetchedTracks.element);
-  // Each track with the same UID hands out its own copy of the tag list,
-  // so the sum handed out is held to the same cap.
+  // Each track with the same UID gets its own tag list,
+  // so the total handed out is held to the same cap.
   const handed = parsed.reduce(
     (sum, { uid }) => sum + (uid === null ? 0 : (trackTags.get(uid)?.length ?? 0)),
     0,
@@ -110,7 +110,7 @@ type Writable<T> = { -readonly [K in keyof T]: T[K] };
 
 interface Placed {
   offsets: Map<number, number>;
-  /** The first SeekHead that the head's SeekHeads name. */
+  /** The first SeekHead that the SeekHeads in the head point to. */
   chained: number | null;
 }
 
@@ -118,7 +118,7 @@ const DEFAULT_TIMESTAMP_SCALE = 1_000_000;
 
 const NS_PER_MS = 1_000_000;
 
-// The same as ffmpeg's default cap on the streams it takes from one file (max_streams).
+// Matches ffmpeg's default cap on the streams it takes from one file (max_streams).
 const MAX_TRACK_ENTRIES = 1000;
 
 const MAX_SIMPLE_TAGS = 2 ** 16;
@@ -192,9 +192,7 @@ function locateTopLevel(head: Window, segment: Segment): Placed {
 }
 
 /**
- * Places what a second SeekHead names.
- *
- * RFC 9559 §5.1.1 allows no third, so a SeekHead it names is not followed.
+ * RFC 9559 §5.1.1 allows no third SeekHead, so a SeekHead the second one points to is not followed.
  *
  * @see {@link https://www.rfc-editor.org/info/rfc9559/#name-seekhead-element}
  */
@@ -210,7 +208,6 @@ async function placeChained(
   });
 }
 
-/** Places what a SeekHead names that nothing placed yet, and answers the SeekHeads it names. */
 function placeSeeks(
   window: Window,
   seekHead: Element,

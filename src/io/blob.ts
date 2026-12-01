@@ -6,9 +6,8 @@ export interface BlobOptions {
 }
 
 /**
- * A source over a `Blob`, such as a picked `File`, read as on a local disk.
- *
- * A file on a network share wants `trip: "mount"`, or a walk reads nearly all of it over the link.
+ * Reads a `Blob`, such as a picked `File`, as if it were a file on a local disk.
+ * For a file on a network share, pass `trip: "mount"`, or the walk reads almost all of it over the network.
  */
 export function blobSource(blob: Blob, options: BlobOptions = {}): Source {
   const read: Source["read"] = async (at, length) => {

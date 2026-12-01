@@ -1,33 +1,33 @@
 import type { Abortable } from "../vocabulary.ts";
 
-/** Its times are on the file's timeline, in milliseconds that are not rounded. */
+/** Times are unrounded milliseconds on the file's timeline. */
 export interface Frame {
   /** The track's `index`, not its TrackNumber. */
   trackIndex: number;
   startMs: number;
-  /** null when the block states none, as an image subtitle's blocks do. */
+  /** null when the block states no duration. */
   durationMs: number | null;
-  /** What the track stored, with its ContentEncodings undone, in a buffer of its own. */
+  /** The stored bytes with the track's ContentEncodings undone. Each frame has a buffer of its own. */
   data: Uint8Array;
   /**
-   * What the block adds as BlockAddID 1,
-   * where the WebVTT cues mkvmerge writes keep their settings, identifier and comments.
+   * The bytes the block adds under BlockAddID 1.
+   * WebVTT cues written by mkvmerge keep their settings, identifier and comments here.
    */
   additional?: Uint8Array;
 }
 
-/**
- * An unknown `via` or `preset`, or a `strict` that is not a boolean,
- * throws a TypeError when `frames` is called.
- */
 export interface FrameOptions extends FrameTuning, Abortable {
-  /** @defaultValue "both" */
+  /**
+   * An unknown path throws a TypeError.
+   *
+   * @defaultValue "both"
+   */
   via?: FrameVia;
   /**
-   * Reads by the index only a track that states its frame count,
-   * and dates every frame by its cluster's own timestamp rather than its cue's.
-   *
-   * A track it cannot prove whole goes to the walk under `both`, and is refused under `index`.
+   * Uses the index only for tracks that state their frame count,
+   * and times every frame from its cluster's timestamp instead of its cue's.
+   * A track that cannot be proven complete falls back to the walk under `both` and is refused under `index`.
+   * Passing anything but a boolean throws a TypeError.
    *
    * @defaultValue false
    */
@@ -42,7 +42,7 @@ export interface FrameOptions extends FrameTuning, Abortable {
    * for await (const frame of reading) console.log(frame.startMs);
    *
    * @example
-   * // A budget, aborting past a per-path cap
+   * // A budget that aborts once a path goes over its cap
    * const stop = new AbortController();
    * const most = { index: 100 * 1024 ** 2, walk: 1024 ** 3 };
    * await using container = await openContainer(path);
@@ -55,57 +55,46 @@ export interface FrameOptions extends FrameTuning, Abortable {
   onProgress?: (progress: FrameProgress) => void;
 }
 
-/** What a caller can say about the cost of a read. */
 export interface FrameTuning {
-  /** @defaultValue "balanced" */
+  /**
+   * An unknown preset throws a TypeError.
+   *
+   * @defaultValue "balanced"
+   */
   preset?: FramePreset;
   /**
-   * The requests one read keeps in flight at once.
+   * Must be an integer of at least 1, or the call throws a RangeError. Values above 64 are treated as 64.
    *
-   * An integer of at least 1, or the call throws a RangeError, and past 64 it is read as 64.
+   * On a network path this is the number of connections open at once,
+   * so **keep it within the target server's socket limit.**
    *
-   * On a network path this is the number of open connections,
-   * so **mind the target server's socket limit.**
-   *
-   * @defaultValue 16 on the index path, and on the walk the preset's value for the source's trip
+   * @defaultValue 16 on the index path, and on the walk the value the preset sets for the source's trip
    */
   concurrency?: number;
 }
 
 /**
- * The policy for finding a track's frames.
- *
- * - `index`: follows the container's Cues and picks up only the frames.
- * Fast, but a muxer may have written no index, so it accepts fewer containers than `walk`.
- * It can refuse after frames it has handed over.
- *
- * - `walk`: visits every cluster. Slow, reading block by block, but it answers without an index.
- *
- * - `both`: `index` first, then `walk` wherever the index refused.
+ * - `index`: follows the Cues and reads only the frames.
+ * It is fast, but it cannot read a file whose muxer wrote no index.
+ * It can refuse after it has handed over frames.
+ * - `walk`: reads every cluster in order. It is slow, but it needs no index.
+ * - `both`: reads with `index` first and falls back to `walk`.
  */
 export type FrameVia = "both" | FrameFinder;
 
 /**
- * - `balanced`: the knee of the time-transfer curve
- *
- * - `fastest`: minimises time.
- *
- * - `leanest`: minimises transfer.
+ * - `balanced`: aims for the point where transferring more would not cut the time significantly.
+ * - `leanest`: transfers as little as possible.
  */
 export type FramePreset = "balanced" | "fastest" | "leanest";
 
-/** Told first with the price, before any frame's bytes are fetched, and then as the read goes. */
+/** Reported once with the total before any frame bytes are fetched, then as the read progresses. */
 export interface FrameProgress {
-  /**
-   * The path doing the reading.
-   *
-   * Under {@linkcode FrameVia} `both`, a `walk` here means `index` backed off.
-   */
+  /** Under {@linkcode FrameVia} `both`, `walk` means `index` refused and the read fell back. */
   finder: FrameFinder;
   doneBytes: number;
   /**
-   * - `index`: the bytes the plan means to fetch, raised by what the read fetches past it
-   *
+   * - `index`: the planned bytes, plus any fetched outside the plan
    * - `walk`: the file size
    */
   totalBytes: number;
@@ -113,14 +102,14 @@ export interface FrameProgress {
 
 export type FrameFinder = "index" | "walk";
 
-/** Where `lent`, the frames' bytes are borrowed from a window, so copy whatever is kept. */
+/** When `lent`, the bytes are borrowed from a window, so copy anything that must outlive the batch. */
 export interface FrameBatch {
   frames: Frame[];
   lent: boolean;
 }
 
 export interface IndexFetch {
-  /** Two ranges at most this far apart are fetched as one, gap included, in a span no wider than `MAX_SPAN_BYTES`. */
+  /** Two ranges at most this far apart are fetched as one, gap included. */
   readonly gapBytes: number;
   readonly concurrency: number;
 }

@@ -5,7 +5,7 @@ import { available, LARGE_READ_BYTES, lend, type Source } from "../io/source.ts"
 import { RefusalError } from "../vocabulary.ts";
 
 export async function fileSource(path: string): Promise<Source & { close(): Promise<void> }> {
-  // On a mount each is a round trip, so statfs goes out while the open is awaited.
+  // On a mount, the open and statfs each take a round trip, so both are sent at once.
   const checking = isLocalDisk(path);
   let handle: FileHandle;
   try {
@@ -50,10 +50,6 @@ const NETWORK_MAGIC: Readonly<Record<string, number>> = {
   kAFS: 0x6b414653,
 };
 
-/**
- * Failures to open that only fixing the path cures.
- * Any other, such as EMFILE, ENOTCONN, ESTALE or EIO, calls for a retry or a look at the transport.
- */
 const PATH_IS_WRONG: ReadonlySet<string> = new Set([
   "ENOENT",
   "ENOTDIR",
@@ -64,7 +60,7 @@ const PATH_IS_WRONG: ReadonlySet<string> = new Set([
   "EPERM",
 ]);
 
-/** A directory or device can open but is not a file, so the call is what needs fixing. */
+/** A directory or device may open but is not a file, so it is refused as a call error. */
 async function sizeOfFile(handle: FileHandle, path: string): Promise<number> {
   let stats: Stats;
   try {
@@ -78,7 +74,7 @@ async function sizeOfFile(handle: FileHandle, path: string): Promise<number> {
   throw new RefusalError("invalid-target", { cause: new Error(`${path} is not a file`) });
 }
 
-/** A check whose only purpose is the per-trip tuning. */
+/** A check used only for the per-trip tuning. */
 async function isLocalDisk(path: string): Promise<boolean> {
   try {
     return !Object.values(NETWORK_MAGIC).includes((await statfs(path)).type);

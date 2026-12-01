@@ -2,15 +2,14 @@ import type { CueIndex } from "../matroska/cues.ts";
 import type { OpenedSegment } from "../matroska/header.ts";
 import type { Timeline } from "./timeline.ts";
 
-/** Its timeline and cues are bought when first asked, and kept. */
 export interface FrameFile extends OpenedSegment {
   timeline(signal: AbortSignal): Promise<Bought<Timeline>>;
   cues(signal: AbortSignal): Promise<Bought<CueIndex>>;
 }
 
 /**
- * `bytes` is what the source sent to buy it,
- * and only the first asking read's answer carries it; later answers carry 0.
+ * `bytes` is how many bytes were received while fetching the value.
+ * Only the first caller gets that count, and later callers get 0.
  */
 export interface Bought<T> {
   value: T;

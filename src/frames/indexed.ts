@@ -22,13 +22,12 @@ import type { Frame, IndexFetch } from "./contract.ts";
 import type { FrameFile } from "./file.ts";
 import { frameOn, type Timeline } from "./timeline.ts";
 
-/** A group's frames, and the cue of the last, which every later frame lies past. */
+/** `through` is the last frame's cue. Every frame still to come lies past it. */
 export interface IndexedGroup {
   frames: Frame[];
   through: CuePosition;
 }
 
-/** Hands over a round's frames a group at a time, each group once it is read. */
 export async function* framesByIndex(
   file: FrameFile,
   claims: ClaimsByNumber,
@@ -70,7 +69,7 @@ export async function* framesByIndex(
     const progressBytes = { headBytes, totalBytes };
     yield* byRound(invariants, rounds, progressBytes, watch);
   } catch (error) {
-    // Grammar the index meets says this path could not read the file, not that the container is broken.
+    // A grammar error here means the index cannot read the file, not that the container is broken.
     if (isGrammarError(error)) throw new RefusalError("unreadable");
     throw error;
   }
@@ -99,7 +98,7 @@ interface RoundInvariants {
 
 interface ProbedRound extends FetchedGroup {
   located: (LocatedBlock | null)[];
-  /** Each cue's block bytes the probes left unbought. */
+  /** For each cue, the block bytes its probe did not read. */
   tails: (ByteRange | null)[];
 }
 
@@ -108,23 +107,27 @@ interface FetchedGroup {
   unplannedBytes: number;
 }
 
-/** A run of a round's cues, read and handed over together. */
 interface Group {
   from: number;
   to: number;
 }
 
-/** The blocks of a slice's cues read by their own time, each at its cue's place in the slice. */
 type Timed = (LocatedBlock | undefined)[];
 
 const FRAMES_PER_ROUND = 4096;
 
-/** What a group may buy past its round's probes, as a round of large frames would otherwise hold them all. */
+/**
+ * How much a group may fetch beyond its round's probes.
+ * Without a cap, all large frames would stay in memory.
+ */
 const GROUP_BYTES = 2 * 1024 ** 2;
 
 const NO_STONES = new StoneIndex([]);
 
-/** A range that crosses the head's edge is kept whole, since split there its element would lie in no window. */
+/**
+ * A range that crosses the head's edge is kept whole.
+ * Splitting it would leave no window that holds the whole element.
+ */
 const unheld = (ranges: readonly ByteRange[], head: Window): ByteRange[] =>
   ranges.flatMap((range) => {
     const length = available(range.at, range.length, head.fileSize);
@@ -148,7 +151,6 @@ function planFrames(byTrack: CueIndex, claims: ClaimsByNumber, strict: boolean):
   return planned;
 }
 
-/** The blocks the other readable tracks' cues name, which may close the holes between this read's. */
 function stonesOf(file: FrameFile, byTrack: CueIndex, claims: ClaimsByNumber): StoneIndex {
   const chosen = new Set(claims.keys());
   const givesStones = (openedTrack: OpenedTrack) =>
@@ -186,7 +188,7 @@ async function* byRound(
       const groupFrames = await readGroup(windows, slice, located, invariants);
       doneBytes += unplannedBytes;
       priceBytes += unplannedBytes;
-      // The round's planned spans count as done with its last group, so the price is not met while a group remains.
+      // Progress stays short of the total until the last group is read.
       if (group.to === probed.tails.length) {
         doneBytes += round.bytes;
       }
@@ -197,7 +199,10 @@ async function* byRound(
   }
 }
 
-/** Following a block that starts before the previous one ends buys and copies the same bytes again for each cue. */
+/**
+ * If the read followed a block that starts before the previous one ends,
+ * it would fetch and copy the same bytes again for every cue.
+ */
 function disjointEnd(located: readonly (LocatedBlock | null)[], from: number): number {
   let end = from;
   for (const block of located) {
@@ -208,7 +213,6 @@ function disjointEnd(located: readonly (LocatedBlock | null)[], from: number): n
   return end;
 }
 
-/** A cue not read by its own time has its cluster's head bought. */
 async function probeRound(
   invariants: RoundInvariants,
   { slice, spans }: PlannedRound,
@@ -218,7 +222,6 @@ async function probeRound(
   const bought = await fetchSpans(sized, spans, knobs.concurrency, signal);
   const blockWindows = new WindowIndex(bought, head);
   const timed = strict ? slice.map(() => undefined) : timedByCue(blockWindows, slice);
-  // A timed cue's tail is known from the planned spans alone.
   const tails = timed.map((cued) =>
     cued === undefined ? null : blockShortfall(blockWindows, cued),
   );
@@ -248,11 +251,10 @@ async function probeRound(
   return { windows, unplannedBytes, located, tails };
 }
 
-/** The cues whose blocks are read by their own time, a cluster's cues all or none. */
 function timedByCue(windows: WindowIndex, slice: readonly PlannedCue[]): Timed {
   const timed: Timed = new Array(slice.length).fill(undefined);
   let to = 0;
-  // The plan is sorted by position, so a cluster's cues stand together.
+  // The plan is sorted by position, so a cluster's cues are adjacent.
   while (to < slice.length) {
     const from = to;
     const { clusterPos } = (slice[from] as PlannedCue).cue;
@@ -292,7 +294,10 @@ function unheldHeads(windows: WindowIndex, clusters: Iterable<number>): number[]
   return unheldAt;
 }
 
-/** Where the leading timed cues' tails fit the budget, as those need no probe and so ride with the probes. */
+/**
+ * The tails of the leading cues that use their own time need no probe,
+ * so they are fetched with the probes as far as the budget allows.
+ */
 function leadingTails(
   timed: Timed,
   tails: readonly (ByteRange | null)[],
@@ -310,7 +315,6 @@ function leadingTails(
   return leading;
 }
 
-/** Runs of cues whose blocks lack at most the budget between them, or one cue that alone lacks more. */
 function* groupsOf(tails: readonly (ByteRange | null)[], budget: number): Generator<Group> {
   let from = 0;
   let bytes = 0;

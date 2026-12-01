@@ -17,7 +17,7 @@ export async function* framesOf(
   closing: AbortSignal,
 ): AsyncGenerator<Frame> {
   for await (const { frames } of frameBatchesOf(file, openedTracks, settled, false, closing)) {
-    // Popped, so each frame is let go as it is handed over.
+    // Frames are popped one at a time, so a frame handed over does not stay in the array.
     const pending = frames.reverse();
     for (let frame = pending.pop(); frame !== undefined; frame = pending.pop()) {
       cancelIfStopped(settled, closing);
@@ -66,7 +66,6 @@ async function* batchesOf(
 ): AsyncGenerator<FrameBatch> {
   const watching = (finder: FrameFinder) =>
     watchOver(signal, (doneBytes, totalBytes) => onProgress?.({ finder, doneBytes, totalBytes }));
-  // The last cue whose frame the index handed over, past which a walk takes over.
   let through: CuePosition | undefined;
   if (via !== "walk") {
     const watch = watching("index");

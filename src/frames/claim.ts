@@ -6,7 +6,6 @@ export type ClaimsByNumber = ReadonlyMap<number, TrackClaim>;
 
 export interface TrackClaim {
   track: Track;
-  /** The NUMBER_OF_FRAMES the container states for the track, or null where it states none. */
   statedFrames: number | null;
   undo: Undo | null;
 }
@@ -17,17 +16,13 @@ export function claimFor({ track, undo }: OpenedTrack): TrackClaim | null {
   return { track, statedFrames, undo };
 }
 
-/**
- * Whether `count` cues are taken to name every frame of the track.
- *
- * Unless the read is strict, a track that states no count is taken at its cues' word.
- */
+/** Whether `count` cues can be taken to point to every frame of the track. */
 export function vouchable({ statedFrames }: TrackClaim, count: number, strict: boolean): boolean {
   if (count === 0 || strict) return statedFrames === count;
   return statedFrames === null || statedFrames === count;
 }
 
-/** Subtitle blocks are unlaced, and each subtitle frame has a cue point. */
+/** Only subtitles are read, since subtitle blocks are unlaced and every subtitle frame has a cue point. */
 const READABLE_TYPES: ReadonlySet<TrackType> = new Set(["subtitle"]);
 
 function statedFrameCount({ tags }: Track): number | null {

@@ -1,9 +1,3 @@
-/**
- * The entry point that also takes file paths.
- *
- * The examples for URLs and bytes are in the browser entry's docs, under the same names.
- */
-
 import type { Container, Listing } from "../container/contract.ts";
 import { openWith, type Platform, peekWith } from "../container/open.ts";
 import type { OpenedSource, Target } from "../container/target.ts";
@@ -13,10 +7,8 @@ import { fileSource } from "./file.ts";
 import { inflateByZlib } from "./inflate.ts";
 
 /**
- * Peeks at a container's track list.
- *
- * It reads only the header, answers every type of track in one array,
- * and throws a refusal as a `RefusalError`, as `openContainer` does.
+ * Reads only the header and returns tracks of every type in one array.
+ * Like {@linkcode openContainer}, it throws a refusal as a `RefusalError`.
  *
  * @example
  * const { tracks, info } = await peekTracks(path);
@@ -26,9 +18,11 @@ export function peekTracks(target: Target, options?: Abortable): Promise<Listing
 }
 
 /**
- * Opens a container for its tracks' frames, and keeps the target open until `close`.
+ * Opens a container to read its tracks' frames.
+ * The target stays open until {@linkcode Container.close|close}.
  *
- * It reads what `peekTracks` reads, and throws a refusal at the open or at a read as a `RefusalError`.
+ * Opening reads the header as {@linkcode peekTracks} does.
+ * A refusal is thrown as a `RefusalError`.
  *
  * @example
  * await using container = await openContainer(path);
@@ -41,7 +35,6 @@ export function openContainer(target: Target, options?: Abortable): Promise<Cont
 
 const PLATFORM: Platform = { open: viaPath, inflate: inflateByZlib };
 
-/** Opens a string target as a path, or as a URL where it names one. */
 function viaPath(target: string): Promise<OpenedSource> {
   if (isHttpUrl(target) || namesAuthority(target)) return urlSource(target);
   return fileSource(target);

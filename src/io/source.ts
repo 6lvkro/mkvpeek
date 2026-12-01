@@ -3,30 +3,23 @@ export interface SizedSource {
   fileSize: number;
 }
 
-/** Anything addressable by offset and length can be a source. */
+/** Anything that can read bytes by offset and length can be a source. */
 export interface Source {
-  /**
-   * The length in bytes.
-   *
-   * @param signal The signal of the read that asks, for a source that has to fetch to know.
-   */
+  /** @param signal Needed only by a source that must fetch to learn the size. */
   size(signal?: AbortSignal): Promise<number>;
   /**
-   * Returns as much as was asked for.
+   * Returns `length` bytes from `at`.
+   * Returning fewer anywhere but at the end of the file means the source has stalled.
    *
-   * A short answer anywhere but at the end of the file is read as the source having stopped.
+   * @param into A buffer the source may fill and return a subarray of. The source may ignore it.
+   * Once the read settles, the source must leave it alone.
    *
-   * @param into A buffer the source may write into and return a subarray of, or ignore;
-   * the returned view is what counts. It must not be touched once the read resolves.
-   *
-   * @param signal The signal of the read that asks, for a source that can cut a read in flight.
+   * @param signal Needed only by a source that can cancel a read in progress.
    */
   read(at: number, length: number, into?: Uint8Array, signal?: AbortSignal): Promise<Uint8Array>;
   /**
-   * Reads several ranges at once, returning for each, in order, the bytes {@linkcode read} would answer.
-   *
-   * It answers null when they cannot be read at once,
-   * and the reader then asks {@linkcode read} for each range.
+   * Reads several ranges at once and returns the bytes {@linkcode read} would return for each, in order.
+   * Returns null if they cannot be read at once, and the reader then calls {@linkcode read} for each range.
    */
   readRanges?(ranges: readonly ByteRange[], signal?: AbortSignal): Promise<Uint8Array[] | null>;
   /** @defaultValue "remote" */
@@ -34,13 +27,11 @@ export interface Source {
 }
 
 /**
- * What kind of round trip a read to this source is.
+ * Where reads from this source travel.
  *
  * - `local`: a disk on this machine.
- *
- * - `mount`: a network share read as files, such as SMB, NFS or SSHFS.
- *
- * - `remote`: a server across a network, such as one answering HTTP Range requests.
+ * - `mount`: a network share read as files, such as SMB or NFS.
+ * - `remote`: a server across a network, such as an HTTP server.
  */
 export type Trip = "local" | "mount" | "remote";
 
@@ -50,28 +41,23 @@ export interface ByteRange {
 }
 
 export interface WalkFetch {
-  /** How wide a read the walk makes from where it lacks bytes, cut at the cluster's end. */
+  /** How many bytes the walk reads at once when it runs short. */
   readonly blockAheadBytes: number;
   readonly concurrency: number;
 }
 
 /**
- * Undoes zlib's deflate into a buffer of its own.
- *
- * It rejects a stream that inflates past `most` bytes, stopping there.
+ * Inflates zlib-deflated bytes into a new buffer.
+ * A stream that inflates past `most` bytes is stopped there and rejected.
  */
 export type Inflate = (deflated: Uint8Array, most: number) => Promise<Uint8Array>;
 
 export const TRIPS: Readonly<Record<Trip, true>> = { local: true, mount: true, remote: true };
 
-/** The opening read, wide enough for a typical header in one round trip. */
+/** Wide enough to fetch a typical header in one round trip. */
 export const HEAD_BYTES = 128 * 1024;
 
-/**
- * From this size a file Source stops zero-filling, and the pool makes no slot or loan below it.
- *
- * On a large read the zero-fill costs as much as the read.
- */
+/** On a large read, zero-filling takes as long as the read, so from this size a file Source skips it. */
 export const LARGE_READ_BYTES = 16 * 1024;
 
 export const lend = (into: Uint8Array | undefined, bounded: number): Uint8Array | null =>

@@ -19,14 +19,14 @@ import { CLUSTER_PROBE_BYTES, hopTopLevel, type Located, readClusterTicks } from
 import type { CuePosition } from "./cues.ts";
 import { ID } from "./ids.ts";
 
-/** The cluster a walk takes over at from another read, and the body offset its blocks must lie past. */
+/** The cluster the walk takes over from another read, and the body offset its blocks must lie past. */
 export type WalkFrom = Pick<CuePosition, "clusterPos" | "relPos">;
 
 export type ClusterWalk = { frames: BlockFrame[]; at: number; end: number } | BlockRefusal;
 
 /**
- * A sizeless cluster's end is known only by walking it, which the next hop waits on,
- * so it is walked here and given out as an answer.
+ * Only walking a cluster of unknown size finds its end, and the next hop waits for that end,
+ * so the cluster is walked here.
  */
 export async function* clusterJobs(
   opened: Located,
@@ -93,13 +93,11 @@ interface SweptFrames {
   end: number;
 }
 
-/** Its window is the one the hop read the head from, and the walk's first probe. */
 interface HoppedCluster {
   span: ClusterSpan;
   window: Window;
 }
 
-/** For a cluster without a size, `end` is the end of the Segment. */
 interface ClusterSpan {
   at: number;
   el: Element | OpenElement;
@@ -111,7 +109,6 @@ interface Loans {
   ledger: Set<Loaned>;
 }
 
-/** Hands back the windows bought for one block by range. Those a resumed read can no longer ask for are dropped. */
 class BoughtWindows implements WindowFinder {
   readonly missed: ByteRange = { at: 0, length: 0 };
   #bought: Window[] = [];
@@ -182,7 +179,7 @@ async function walkSpan(
     return window;
   };
   const adopted = seed !== undefined && holds(seed, span.at, firstWidth) ? seed : null;
-  // A Window so that nothing here releases it, as the ledger releases what was lent.
+  // The ledger releases lent windows, so this is typed as a plain Window that nothing here releases.
   let carried: Window = adopted ?? (await fetchWindow(span.at, firstWidth));
   const clusterTicks = readClusterTicks(carried, span.el);
   if (clusterTicks === null) return "malformed";

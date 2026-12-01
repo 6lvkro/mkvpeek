@@ -35,7 +35,6 @@ export function settledFrameOptions(options: FrameOptions, trip: Trip): SettledF
 
 type TuningByTrip = Record<Trip, FetchKnobs>;
 
-/** What a preset settles for one trip, where concurrency is the walk's reads in flight; the index buys with INDEX_CONCURRENCY. */
 interface FetchKnobs extends Pick<IndexFetch, "gapBytes">, WalkFetch {}
 
 const FRAME_DEFAULTS: Readonly<Required<Pick<FrameOptions, "via" | "preset" | "strict">>> = {

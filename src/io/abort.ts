@@ -3,7 +3,6 @@ export interface Watch {
   signal: AbortSignal;
 }
 
-/** A signal that fires with the first of the signals it links, or at its own abort, and then listens to none. */
 export interface Link {
   signal: AbortSignal;
   abort: (reason?: unknown) => void;
@@ -20,7 +19,6 @@ export function stopIfAborted(signal: AbortSignal | undefined): void {
   if (reason !== null) throw reason;
 }
 
-/** A Watch whose report cannot end the read by throwing, and is not made once the signal fires. */
 export function watchOver(signal: AbortSignal, report: ReportBytes): Watch {
   const onProgress: ReportBytes = (done, total) => {
     if (signal.aborted) return;

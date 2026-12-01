@@ -1,4 +1,4 @@
-/** The member `await using` calls, where the lib in use declares `Symbol.asyncDispose`. */
+/** When the consumer's lib declares `Symbol.asyncDispose`, this is the member `await using` calls. */
 export type AsyncDisposal = SymbolConstructor extends {
   readonly asyncDispose: infer K extends symbol;
 }

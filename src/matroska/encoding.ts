@@ -1,4 +1,4 @@
-/** zlib and header stripping are undone; encryption and the other compressions are not. */
+/** Undoes zlib and header stripping, but not encryption or the other compressions. */
 
 import type { Element, Window } from "../ebml.ts";
 import * as E from "../ebml.ts";
@@ -7,11 +7,11 @@ import { ID } from "./ids.ts";
 
 export interface ContentEncoding {
   scope: number;
-  /** null for an encryption, or for a type this reader does not know. */
+  /** Null for encryption, or for a type this reader does not know. */
   compression: ContentCompression | null;
 }
 
-/** Its answer is a buffer of its own. */
+/** Returns a new buffer that shares no memory with the input. */
 export type Undo = (stored: Uint8Array) => Promise<Uint8Array>;
 
 interface ContentCompression {
@@ -57,7 +57,7 @@ const HEADER_STRIPPING_ALGO = 3;
 
 const FRAMES_SCOPE = 1;
 
-/** The most any stored stream is undone to, where ffmpeg stops growing a frame's buffer. */
+/** The same as the size at which ffmpeg stops growing a frame buffer. */
 const MAX_INFLATED_BYTES = 10_000_000;
 
 const MAX_AMPLIFICATION = 64;

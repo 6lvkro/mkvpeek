@@ -3,12 +3,10 @@ import * as E from "../ebml.ts";
 import type { Undo } from "./encoding.ts";
 import { ID } from "./ids.ts";
 
-/** How a chosen track's frames are undone. */
 export interface FrameClaim {
   undo: Undo | null;
 }
 
-/** A block's frame, under the TrackNumber its head states. */
 export interface BlockFrame {
   trackNumber: number;
   startTicks: number;
@@ -33,9 +31,8 @@ export interface WindowFinder {
 }
 
 /**
- * The child to read next and what has been read so far, for a BlockGroup read in several calls.
- *
- * A readBlockFrame that stopped "short" for want of a window picks up there when handed the same scan.
+ * A readBlockFrame that stopped "short" for lack of a window resumes the BlockGroup where it stopped
+ * when given the same object.
  */
 export class GroupScan {
   next = -1;
@@ -71,13 +68,12 @@ export const FRAME_IDS: ReadonlySet<number> = new Set([
 ]);
 
 // readBlockFrame uses and releases it synchronously,
-// so calls that resume no scan can share it without mixing.
+// so calls that do not resume a scan can share it without mixing.
 const ONE_PASS = new GroupScan();
 
 /**
- * One frame of a block element as stored, null for a track `claims` does not hold, and why where it is not read.
- *
- * It asks `finder` for a range the held window does not cover, and answers "short" where `finder` has none.
+ * Returns null for a track not in `claims`, and the reason when it does not read the frame.
+ * It looks up ranges outside the held window in `finder`, and returns "short" if `finder` lacks them too.
  */
 export function readBlockFrame(
   outer: Element,
@@ -149,7 +145,7 @@ export function readBlockFrame(
   return { trackNumber, startTicks, durationTicks, stored, additional, undo: claim.undo };
 }
 
-/** Lent only on the index path, which reuses no window. */
+/** Lends the bytes only on the index path, which reuses no window. */
 export function lentFrame(frame: StoredFrame): BlockFrame {
   const { trackNumber, startTicks, durationTicks, stored, additional } = frame;
   return { trackNumber, startTicks, durationTicks, payload: stored, additional };
@@ -173,9 +169,7 @@ export async function undoneFrame(
   try {
     [payload, undone] = await undoing;
   } catch {
-    // An inflation past the cap is refused here too,
-    // as are bytes after the stream on the browser entry,
-    // so this does not tell a broken spec apart.
+    // Inflation past the cap also fails here, so this does not tell spec violations apart.
     return "unreadable";
   }
   return { trackNumber, startTicks, durationTicks, payload, additional: undone };
@@ -200,7 +194,6 @@ export function relTicksIfTrack(
   return relTicksAt(window.bytes, body + HEAD.numberBytes - window.at);
 }
 
-/** Whether the window alone shows a SimpleBlock of a track not chosen, which readBlockFrame would answer null. */
 export function skipsUnclaimed(
   window: Window,
   el: E.ElementCursor,
@@ -218,21 +211,17 @@ const MAX_BLOCK_HEAD_BYTES = E.MAX_VINT_BYTES + TIME_AND_FLAGS_BYTES;
 
 const BLOCK_GROUP_PROBE_BYTES = 256;
 
-// What reads into these two is synchronous, so reusing them mixes no reads.
 const HEAD = { trackNumber: 0, numberBytes: 0 };
 
 const INNER = E.elementCursor();
 
-// On the browser bundle's path, so `Buffer.readInt16BE` is not available.
+// This code also ships in the browser bundle, so `Buffer.readInt16BE` is not available.
 const relTicksAt = (bytes: Uint8Array, start: number): number =>
   ((((bytes[start] as number) << 8) | (bytes[start + 1] as number)) << 16) >> 16;
 
 const headBytes = (size: number): number => Math.min(MAX_BLOCK_HEAD_BYTES, size);
 
-/**
- * Reads into HEAD the TrackNumber and its width,
- * for a block whose headBytes(size) the window covers.
- */
+/** The window must cover headBytes(size). */
 function readTrackNumber(window: Window, body: number, size: number): boolean {
   const numberBytes = E.heldVintLength(window, body);
   if (numberBytes === 0 || numberBytes > size) return false;

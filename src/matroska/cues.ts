@@ -4,7 +4,7 @@ import { fetchedOptional, type Segment } from "./chain.ts";
 import type { OpenedSegment } from "./header.ts";
 import { ID } from "./ids.ts";
 
-/** Each track's cue points, by TrackNumber. */
+/** Cue points grouped by TrackNumber. */
 export type CueIndex = Map<number, CuePosition[]>;
 
 export interface CuePosition {
@@ -24,7 +24,7 @@ export function readCues(
 
 function parseCues(window: Window, cues: Element, segment: Segment): CueIndex {
   const byTrack: CueIndex = new Map();
-  // Every subtitle frame has a cue point, so each head is read into one cursor rather than an object per element.
+  // There are many cue elements, so each head is read into one shared cursor, not an object per element.
   const cursor = E.elementCursor();
   const readElementHeader = (at: number) => {
     if (!E.readElementInto(window, at, cursor) || cursor.open) throw new E.GrammarError();

@@ -10,5 +10,4 @@ export interface SubtitleFile<T = Bytes> {
   bytes: T;
 }
 
-/** A subtitle file's format, by its extension. */
 export type SubtitleFormat = "ass" | "ssa" | "srt" | "vtt" | "sup";

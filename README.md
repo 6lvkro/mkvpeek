@@ -72,7 +72,7 @@ try {
 }
 ```
 
-To write a track out as its frames come, rather than hold its file, use `subtitleStream`, or `subtitleStreams` for several tracks from one read.
+To write a track out as its frames come, use `subtitleStream`, or `subtitleStreams` for several tracks from one read. A SubStation track is written in its script's order, as ffmpeg writes it, so a line that comes late holds back the lines after it.
 
 Request options such as headers go through `urlSource`.
 

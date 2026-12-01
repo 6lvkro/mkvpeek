@@ -11,11 +11,10 @@ import {
 } from "./source.ts";
 
 export interface WindowPool {
-  /** A lease when the width fits the threshold and a slot. */
   borrow(width: number): Lease | null;
 }
 
-/** For a window read into a lent slot, `release` gives the slot back to the pool, and the borrower calls it once. */
+/** The borrower calls a lent window's `release` exactly once. */
 export type Loaned = Window & { readonly release?: () => void };
 
 interface Lease {
@@ -29,7 +28,7 @@ export class WindowIndex {
   readonly #head: Window | undefined;
   readonly #under: WindowIndex | undefined;
 
-  /** An index over windows taken in `at` order, which answers from the index stacked under it too. */
+  /** `windows` must be sorted by {@linkcode Window.at|at}. */
   constructor(windows: readonly Window[], head?: Window, under?: WindowIndex) {
     this.#sorted = windows;
     this.#widestSorted = this.#sorted.reduce((max, w) => Math.max(max, w.bytes.length), 0);
@@ -37,10 +36,7 @@ export class WindowIndex {
     this.#under = under;
   }
 
-  /**
-   * A window that holds the whole range;
-   * which one answers where several do is not settled, so a caller asks for every byte it reads.
-   */
+  /** Which window is unspecified, so a caller asks for every byte it will read. */
   find(at: number, length: number): Window | null {
     if (this.#head !== undefined && holds(this.#head, at, length)) return this.#head;
     let low = 0;
@@ -127,7 +123,11 @@ export async function fetchSpans(
   return batched.flatMap((windows, k) => windows ?? placed(batches[k] as ByteRange[]));
 }
 
-/** The spans that read every wanted range, letting a stone close the hole between two of them. */
+/**
+ * Two ranges join into one span when a stone bridges the gap.
+ * A wanted range covers only a block's head,
+ * so a span extends to the next stone, which marks where the last block ends.
+ */
 export function coalesceAcross(
   wanted: readonly ByteRange[],
   stones: StoneIndex,
@@ -152,7 +152,8 @@ export function coalesceAcross(
     while ((group[lastBefore] as MarkedRange).range.at > lastAt) {
       lastBefore -= 1;
     }
-    const kept = group.slice(first, lastBefore + 2);
+    const throughNextStone = lastBefore + 2;
+    const kept = group.slice(first, throughNextStone);
     const at = (kept[0] as MarkedRange).range.at;
     const through = kept.reduce((most, { range }) => furthest(most, range), at);
     spans.push({ at, length: through - at });
@@ -201,8 +202,8 @@ interface MarkedRange {
 
 const MAX_SPAN_BYTES = 4 * 1024 ** 2;
 
-// A range takes some 20 bytes of the Range header,
-// so these stay within the 8 KB that nginx and Apache allow a header line.
+// Each range takes about 20 bytes of the Range header,
+// so 64 of them fit within nginx's and Apache's 8 KB limit on a header line.
 const RANGES_PER_REQUEST = 64;
 
 const byAt = (a: ByteRange, b: ByteRange): number => a.at - b.at;

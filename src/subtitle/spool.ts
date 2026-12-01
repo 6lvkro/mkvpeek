@@ -2,17 +2,13 @@ import type { Frame } from "../frames/contract.ts";
 import type { Bytes } from "../vocabulary.ts";
 import { ENCODER } from "./text.ts";
 
-/** Writes a track's file into a spool, its head as soon as it starts. */
+/** An assembler writes the file's head as soon as it starts. */
 export interface Assembler {
   add(frame: Frame): void;
   end?(): void;
 }
 
-/**
- * A file's bytes in the order they are written, held until they are drained.
- *
- * Small writes are batched, so a line takes no array of its own.
- */
+/** Batches small writes, so a line does not get an array of its own. */
 export class Spool {
   lending = false;
   #pieces: Uint8Array[] = [];
@@ -22,17 +18,16 @@ export class Spool {
   #at = 0;
   #waiting = 0;
 
-  /** The chunk the last `reserve` made room in. */
   get chunk(): Uint8Array {
     return this.#chunk;
   }
 
-  /** What waits to be drained, a text counted by its length. */
+  /** Counts text by its string length, not in bytes. */
   get waiting(): number {
     return this.#waiting;
   }
 
-  /** Where `size` more bytes go in `chunk`. */
+  /** Reserves room for `size` bytes in {@linkcode chunk} and returns where it starts. */
   reserve(size: number): number {
     this.#closeText();
     if (this.#chunk.length - this.#at < size) {

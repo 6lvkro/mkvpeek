@@ -79,9 +79,8 @@ export function locateByClusterHeads(
 }
 
 /**
- * The track's block found from the cue alone, where exactly one cluster header width parses one past the cue.
- *
- * The cluster's body and clock are what the block's position and the cue's time imply.
+ * Returns the block only if exactly one cluster header width lets a block parse past the cue position.
+ * The cluster's body position and clock are inferred from the block's position and the cue's time.
  */
 export function locateByCue(
   windows: WindowIndex,
@@ -95,7 +94,7 @@ export function locateByCue(
   for (let width = MIN_CLUSTER_HEADER_BYTES; width <= MAX_CLUSTER_HEADER_BYTES; width++) {
     const clusterBody = clusterPos + width;
     const blockAt = clusterBody + relPos;
-    // Both frame IDs are one byte long, so the byte a width lands on is the ID it would read.
+    // Both frame IDs are one byte long, so the first byte at the block's position is enough to filter on.
     if (!FRAME_IDS.has(window.bytes[blockAt - window.at] as number)) continue;
     if (!E.readElementInto(window, blockAt, OUTER) || OUTER.open) continue;
     const relTicks = relTicksIfTrack(window, OUTER, trackNumber);
@@ -124,7 +123,6 @@ const CUE_AHEAD_BYTES = 256;
 
 const CUE_RANGE_BYTES = MAX_CLUSTER_HEADER_BYTES + CUE_AHEAD_BYTES;
 
-// locateByCue is synchronous, so every cue reuses this cursor without mixing its reads.
 const OUTER = E.elementCursor();
 
 function clusterAt(windows: WindowIndex, clusterPos: number): LastCluster | null {

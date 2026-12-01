@@ -10,7 +10,6 @@ interface Script {
 
 type Dialect = keyof typeof DIALECTS;
 
-/** For each dialect, the prefix before the first column's value in a Dialogue line. */
 const DIALECTS = {
   ass: { prefix: "" },
   ssa: { prefix: "Marked=" },
@@ -64,7 +63,6 @@ interface LeadingNumber {
   end: number;
 }
 
-/** Lines in ReadOrder, each queued until every ReadOrder before it is out. */
 class ReadOrder {
   readonly #queue: QueuedDialogue[] = [];
   #expected = 0;
@@ -99,10 +97,10 @@ const CS_PER_SECOND = 100;
 
 const LAST_SUBSTATION_CS = 10 * 3600 * CS_PER_SECOND - 1;
 
-/** H:MM:SS.CC, whose hours the ten-hour cap keeps to one digit. */
+/** Times are written as H:MM:SS.CC. The ten-hour cap keeps the hours to one digit. */
 const TIME_BYTES = 10;
 
-/** The commas after the Layer and the two times, and the LF after the text. */
+/** The three commas after the Layer and the two times, and the LF after the text. */
 const LINE_PUNCTUATION_BYTES = 4;
 
 const COMMA = 0x2c;
@@ -117,7 +115,6 @@ const isDigit = (byte: number): boolean => byte >= ZERO && byte <= NINE;
 const precedes = (a: QueuedDialogue, b: QueuedDialogue): boolean =>
   a.order < b.order || (a.order === b.order && a.arrival < b.arrival);
 
-/** CRLF and LF end a line, and each is written ending in LF. */
 function lines(bytes: Uint8Array): Uint8Array {
   const written = new Uint8Array(bytes.length + 1);
   let size = 0;
@@ -136,7 +133,7 @@ function lines(bytes: Uint8Array): Uint8Array {
   return written.subarray(0, size);
 }
 
-/** A field stops at a NUL as at any byte not its own, so only the text is cut at the first one. */
+/** A field stops at any byte outside its format, NUL included, so the first NUL cuts only the text. */
 function dialogueOf(frame: Frame, prefix: string): Dialogue {
   const { data } = frame;
   const nul = data.indexOf(0);
@@ -179,7 +176,6 @@ function leadingNumber(bytes: Uint8Array, at: number): LeadingNumber {
   return { value: negative ? -value : value, end };
 }
 
-/** The queue is a heap whose root goes out first. */
 function enqueue(heap: QueuedDialogue[], queued: QueuedDialogue): void {
   heap.push(queued);
   let at = heap.length - 1;

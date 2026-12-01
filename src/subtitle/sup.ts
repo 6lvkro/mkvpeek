@@ -12,7 +12,7 @@ export function startSup(out: Spool): Assembler {
   return { add };
 }
 
-/** "PG", then the PTS and the DTS, ahead of each segment of a .sup file. */
+/** The "PG" marker, the PTS and the DTS that open each segment of a .sup file. */
 const SUP_HEAD_BYTES = 10;
 
 const SUP_MAGIC = 0x5047;
@@ -31,7 +31,6 @@ function supHead(ticks: number): Uint8Array {
   return head;
 }
 
-/** A PGS frame's whole segments, leaving out what follows the last of them. */
 function segmentsOf(data: Uint8Array): Uint8Array[] {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const segments: Uint8Array[] = [];

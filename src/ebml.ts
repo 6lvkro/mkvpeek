@@ -20,7 +20,7 @@ export interface ElementCursor {
   open: boolean;
 }
 
-/** A view of part of the file, whose every coordinate is absolute. */
+/** All coordinates are absolute. */
 export interface Window {
   readonly at: number;
   readonly bytes: Uint8Array;
@@ -30,8 +30,7 @@ export interface Window {
 type Unread = "unread";
 
 /**
- * Thrown where a walk that stopped quietly
- * would turn a damaged list into a short one that looks whole.
+ * Thrown where stopping the iteration without notice would make a damaged list look like a short, whole one.
  */
 export class GrammarError extends Error {}
 
@@ -173,14 +172,13 @@ const ELEMENT_HEADER_BYTES = 2 * MAX_VINT_BYTES;
 
 const ALL_BITS = 0xff;
 
-/** Bytes per String.fromCharCode call, well under the engine's limit on arguments. */
+/** It stays well below the engine's limit on arguments. */
 const ASCII_CHUNK_BYTES = 8192;
 
 const KEEPS_BOM = { ignoreBOM: true };
 
 const UTF8 = new TextDecoder("utf-8", KEEPS_BOM);
 
-// readElement is synchronous, so its callers share one cursor without mixing their reads.
 const SCRATCH = elementCursor();
 
 const uintFits = (size: number): boolean => size <= MAX_VINT_BYTES;
@@ -237,11 +235,7 @@ function vintLength(lead: number): number {
   return length;
 }
 
-/**
- * The value of a vint whose length is known.
- *
- * `id` keeps the marker bit so the value compares to the constants as is; `size` drops it.
- */
+/** `id` keeps the marker bit so it compares directly with the constants, and `size` drops it. */
 function vintValue(bytes: Uint8Array, start: number, length: number, as: "id" | "size"): number {
   const lead = bytes[start] as number;
   let value = as === "id" ? lead : lead & (ALL_BITS >> length);

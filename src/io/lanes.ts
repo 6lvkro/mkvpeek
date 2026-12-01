@@ -11,8 +11,8 @@ type Gathered<T extends readonly Task[]> = {
 type Task = () => Promise<unknown>;
 
 /**
- * Takes from the supply no more than `ahead` jobs past the one due next,
- * and stops the supply and the lanes once `last` is true for an answer or a job throws.
+ * Takes no more than `ahead` jobs from the supply beyond the one due next.
+ * After an answer for which `last` is true, or a job that throws, it stops.
  */
 export async function* inOrder<R>(
   jobs: Supply<R>,
@@ -115,7 +115,6 @@ export async function* inOrder<R>(
   }
 }
 
-/** A heterogeneous batch, each slot answering in its own type. */
 export async function gathered<T extends readonly Task[]>(
   tasks: T,
   concurrency: number,
@@ -148,7 +147,7 @@ export async function inParallel<T, R>(
   return out;
 }
 
-/** Answers whether to go on; false stops every lane. */
+/** Returning false stops every lane. */
 type Each<T> = (item: T) => Promise<boolean>;
 
 type Outcome<R> = { answer: R } | { failed: unknown };
@@ -183,7 +182,7 @@ class HaltableQueue<T> {
     this.#wake();
   }
 
-  /** Wakes no lane that waits, so whoever closes a halted queue wakes them with close. */
+  /** Leaves waiting lanes asleep, so whoever closes a halted queue must wake them with close. */
   halt(): void {
     this.#halted = true;
     this.#onHalt();

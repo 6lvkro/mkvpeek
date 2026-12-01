@@ -5,25 +5,25 @@ import { inflateByStream } from "./io/inflate.ts";
 import type { Abortable } from "./vocabulary.ts";
 
 /**
- * Reads only the header, answers every type of track in one array,
- * and throws a refusal as a `RefusalError`, as `openContainer` does.
+ * Reads only the header and returns tracks of every type in one array.
+ * Like {@linkcode openContainer}, it throws a refusal as a `RefusalError`.
  *
  * @example
- * // A URL, when the server allows Range requests
+ * // A URL whose server accepts Range requests
  * const { tracks } = await peekTracks(url);
  * const forced = tracks.filter((t) => t.type === "subtitle" && t.flags.forced);
  *
  * @example
- * // Bytes already in memory (an upload body, a queue message)
+ * // Bytes already in memory
  * const { tracks } = await peekTracks(bytes);
  *
  * @example
- * // Options the package cannot predefine: open the source yourself and hand it in.
+ * // For options the package cannot set in advance, open the source yourself and pass it in.
  * const source = await urlSource(url, { headers });
  * const { tracks } = await peekTracks(source);
  *
  * @example
- * // Without loading an uploaded File into memory
+ * // An uploaded File, without loading it into memory
  * const { tracks } = await peekTracks(blobSource(file));
  */
 export function peekTracks(target: Target, options?: Abortable): Promise<Listing> {
@@ -31,9 +31,11 @@ export function peekTracks(target: Target, options?: Abortable): Promise<Listing
 }
 
 /**
- * Opens a container for its tracks' frames, and keeps the target open until `close`.
+ * Opens a container to read its tracks' frames.
+ * The target stays open until {@linkcode Container.close|close}.
  *
- * It reads what `peekTracks` reads, and throws a refusal at the open or at a read as a `RefusalError`.
+ * Opening reads the header as {@linkcode peekTracks} does.
+ * A refusal is thrown as a `RefusalError`.
  *
  * @example
  * await using container = await openContainer(url);

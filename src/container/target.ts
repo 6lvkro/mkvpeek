@@ -3,7 +3,7 @@ import { memorySource } from "../io/memory.ts";
 import { available, type Source, TRIPS, type Trip } from "../io/source.ts";
 import { RefusalError } from "../vocabulary.ts";
 
-/** A path (Node) or URL string, bytes in hand, or a {@linkcode Source} opened by the caller. */
+/** A string is a path (Node) or a URL. */
 export type Target = Source | ArrayBufferView | ArrayBuffer | string;
 
 export type Opener = (target: string) => Promise<OpenedSource>;
@@ -31,7 +31,7 @@ export async function leaseOf(target: Target, open: Opener): Promise<TargetLease
 }
 
 function guarded(source: Source): LeasedSource {
-  // The reader asks the size before it reads, so a read before that is not measured against it.
+  // The reader asks for the size before it reads, so reads before that skip the length check.
   let fileSize = 0;
   const size: Source["size"] = async (signal) => {
     const answer: unknown = await fromSource(() => source.size(signal));
@@ -48,7 +48,8 @@ function guarded(source: Source): LeasedSource {
     if (answer.byteLength < available(at, length, fileSize)) {
       throw sourceFailed("answered a read short of the bytes its size holds there");
     }
-    // Held as a plain Uint8Array, since what is kept from a window is sliced out of it and a Buffer's slice is a view.
+    // Windows take copies with slice, but a Buffer's slice returns a view,
+    // so the answer is rewrapped as a plain Uint8Array.
     const view = new Uint8Array(answer.buffer, answer.byteOffset, answer.byteLength);
     const { buffer } = answer;
     const resizable = "resizable" in buffer && buffer.resizable === true;

@@ -28,7 +28,6 @@ import type { Abortable, Attachment, ContainerInfo, Track } from "../vocabulary.
 import type { Container, Listing } from "./contract.ts";
 import { leaseOf, type Opener, type Target, type TargetLease } from "./target.ts";
 
-/** What the Node and browser entries do differently. */
 export interface Platform {
   open: Opener;
   inflate: Inflate;
@@ -54,7 +53,6 @@ export async function openWith(
   try {
     const leasing = leaseOf(target, platform.open);
     const lease = await untilAborted(leasing, signal).catch((error: unknown) => {
-      // The lease a stopped open still makes is let go when it arrives.
       void leasing.then(
         (late) => late.release?.(),
         () => {},
@@ -162,8 +160,8 @@ async function leased(
   } catch (error) {
     link.abort(error);
     const releasing = Promise.allSettled(pending).then(() => lease.release?.());
-    // The reads of an open its signal stopped may never end over a source that ignores the signal,
-    // so then the release is not awaited.
+    // When the signal stopped the open, a read on a source that ignores signals may never end,
+    // so the release is not awaited.
     if (lease.release !== undefined && abortReason(signal) === null) await releasing;
     throw error;
   } finally {
@@ -172,11 +170,10 @@ async function leased(
 }
 
 /**
- * Until stopRacing, it races each answer against the open's signal,
- * so the open stops at the signal even over a source that ignores it.
- *
- * Reads after the open do not race,
- * so an abandoned read cannot write late into a pool slot and spoil the read that borrows it next.
+ * Until stopRacing, a call stops waiting as soon as the open's signal aborts,
+ * so a source that ignores the signal cannot hold up the open.
+ * Reads after the open are always awaited,
+ * since an abandoned read could write late into a pool slot and corrupt the next read that borrows it.
  */
 function trackedSource(
   source: Source,
@@ -250,9 +247,8 @@ function boughtOnce<T>(
 }
 
 /**
- * A part read once for the callers that ask while it is read, and kept once a read of it succeeds.
- *
- * A caller whose signal fires stops waiting, and the read stops when no caller waits or the file closes.
+ * A caller stops waiting when its own signal aborts.
+ * The read itself stops only when no caller is left waiting or the file closes.
  */
 function sharedAndKept<T>(read: PartRead<T>, closing: AbortSignal): PartRead<T> {
   let kept: { value: T } | null = null;

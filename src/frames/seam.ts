@@ -4,9 +4,8 @@ import type { FrameBatch, FrameOptions } from "./contract.ts";
 export type BatchRead = (tracks: readonly Track[], options: FrameOptions) => BatchReading;
 
 /**
- * Writers hand over pieces within a batch too,
- * so they check for a stop with `cancelIfStopped` at each piece;
- * the read checks only between batches.
+ * Writers hand over pieces within a batch as well,
+ * so they check for a stop with `cancelIfStopped` at every piece.
  */
 interface BatchReading {
   batches: AsyncIterable<FrameBatch>;
@@ -14,7 +13,7 @@ interface BatchReading {
 }
 
 /**
- * The way a writer takes a container's frames a batch at a time,
- * sparing the async handoff and the copy of each frame.
+ * The channel through which a writer takes a container's frames a batch at a time.
+ * It saves the async handoff and the copy that each frame would otherwise cost.
  */
 export const BATCH_READS = new WeakMap<object, BatchRead>();

@@ -4,25 +4,23 @@ import { available, type ByteRange, HEAD_BYTES, lend, type Source } from "./sour
 
 export interface UrlOptions {
   /**
-   * Sent with every request but for Host, Range and Accept-Encoding, which the transport owns;
-   * the call throws a TypeError for a header that `Headers` refuses.
-   * A redirect to another origin drops Authorization, Cookie and Proxy-Authorization, as fetch does.
+   * Host, Range and Accept-Encoding are dropped, since the transport sets them.
+   * As with fetch, a redirect to another origin drops Authorization, Cookie and Proxy-Authorization.
+   * {@linkcode urlSource} throws a TypeError for a header that `Headers` rejects.
    */
   headers?: Readonly<Record<string, string>>;
   /**
-   * The client every request goes through, for a host that needs HTTP/2, a proxy or a pinned certificate.
-   *
-   * It is handed the URL as the string given.
+   * The function every request goes through. Pass one for HTTP/2, a proxy, or certificate pinning.
+   * It receives the URL exactly as given.
    *
    * @defaultValue globalThis.fetch
    */
   fetch?: typeof globalThis.fetch;
   /**
-   * How many milliseconds the source may deliver nothing before the read is refused;
-   * 0 means no limit, and the call throws a RangeError for anything but a finite number from 0 up.
-   * A read that goes quiet where a redirect led is tried once more from the start, so either wait can double.
+   * Refuses the read once the source has sent nothing for this many milliseconds.
+   * 0 means no limit, and anything but a finite number of 0 or more throws a RangeError.
    *
-   * @defaultValue no limit (a read waits until the call's `signal` cuts it, and Node's fetch gives up after 300 seconds of nothing)
+   * @defaultValue no limit (Node's fetch gives up once nothing has arrived for 300 seconds)
    */
   stallMs?: number;
 }
@@ -30,11 +28,10 @@ export interface UrlOptions {
 export const namesAuthority = (target: string): boolean => /^[a-z][a-z0-9+.-]*:\/\//i.test(target);
 
 /**
- * An HTTP source over `fetch`, which refuses a target as `invalid-target` when it is not a URL,
- * carries credentials, or is not http(s).
+ * A target that is not an http(s) URL, or a URL that includes credentials, is refused as `invalid-target`.
  *
- * A server that answers a Range request with anything but 206 fails the read as `source-failed`;
- * an answer that the file is empty is `not-matroska`.
+ * If the server answers a Range request with anything but 206, the read fails as `source-failed`.
+ * An empty file is refused as `not-matroska`.
  */
 export async function urlSource(url: string, options: UrlOptions = {}): Promise<Source> {
   const admitted = admittedUrl(url);
@@ -53,19 +50,17 @@ export async function urlSource(url: string, options: UrlOptions = {}): Promise<
     );
   }
   const stallMs = asked === 0 ? undefined : asked;
-  // Chrome queues concurrent Range requests to one URL behind its cache entry unless they skip the cache.
-  // On Node, which has no cache, the mode would only add Cache-Control and Pragma to each request.
+  // Chrome queues concurrent Range requests to one URL behind one cache entry, so a browser skips the cache.
+  // On Node, which has no cache, the mode would only add Cache-Control and Pragma headers, so it is left off.
   const pastCache = BROWSER_SCOPES.some((scope) => scope in globalThis)
     ? { cache: "no-store" as const }
     : {};
-  // Skipping hops would hand a caller's fetch a URL other than the string given,
-  // so then where a redirect led is not remembered.
   let landing: Hop | null = null;
   let head: { total: number; bytes: Uint8Array } | null = null;
 
   const acceptedTotal = (response: Response): number => {
     if (response.status !== 206) {
-      // On an empty file, nginx, Apache and lighttpd answer 200 and a length of 0, and the standard says 416 and `*/0`.
+      // For an empty file, nginx, Apache and lighttpd send 200 and length 0. The standard says 416 and `*/0`.
       if (response.status === 200 && response.headers.get("content-length") === "0") return 0;
       const unsatisfied = response.headers.get("content-range") ?? "";
       if (response.status === 416 && /^bytes\s+\*\/0\s*$/.test(unsatisfied)) return 0;
@@ -109,14 +104,15 @@ export async function urlSource(url: string, options: UrlOptions = {}): Promise<
       try {
         const answer = await take(response, reader, dog);
         const reached = response.redirected ? URL.parse(response.url) : null;
+        // A caller's fetch receives the URL as given, so the redirect target is not remembered.
         if (hop === start && options.fetch === undefined && reached !== null) {
           landing = fetchLanding(start, reached);
         }
         return answer;
       } finally {
         await reader?.cancel().catch(() => {});
-        // Node's fetch still holds the socket in the tick that hands over the body's last piece,
-        // so this waits a turn for the next request to reuse that socket.
+        // Node's fetch holds the socket in the tick that delivers the last chunk,
+        // so waiting one turn passes it on to the next request.
         if (nextTurn !== undefined) await new Promise((resume) => nextTurn(resume));
       }
     } finally {
@@ -124,10 +120,6 @@ export async function urlSource(url: string, options: UrlOptions = {}): Promise<
     }
   };
 
-  /**
-   * Where the remembered hop fails for any reason but the caller's signal,
-   * it is forgotten and the hops are followed once more from the start.
-   */
   const viaLanding = async <T>(ask: (hop: Hop) => Promise<T>, caller: AbortSignal | undefined) => {
     const tried = landing;
     if (tried === null) return ask(start);
@@ -219,8 +211,8 @@ export async function urlSource(url: string, options: UrlOptions = {}): Promise<
     const room = (sum: number, { length }: ByteRange) => sum + length + PART_HEAD_ROOM;
     const limit = asked.reduce(room, PART_HEAD_ROOM);
     const take: Take<Uint8Array[] | null> = async (response, reader, dog) => {
-      // Unless it is what a server refusing several ranges answers (the whole, a part, a refusal),
-      // the landing may be stale, so this throws as a single range does, to follow from the start.
+      // Any answer other than 200, 206 or 416 may mean the remembered target is stale,
+      // so this throws to follow again from the original URL.
       if (!MULTI_RANGE_STANCES.has(response.status)) {
         const status = String(response.status);
         throw new Error(`${named} answered HTTP ${status} to a request for several ranges`);
@@ -287,8 +279,8 @@ interface Part {
 const IDLE_CHUNK_LIMIT = 1000;
 
 /**
- * The room per part for its delimiter and its Content-Type and Content-Range headers,
- * which in practice take some hundred bytes.
+ * The room set aside per part for its delimiter and headers.
+ * In practice they take a little over a hundred bytes.
  */
 const PART_HEAD_ROOM = 1024;
 
@@ -339,9 +331,9 @@ function inadmissible(why: string): RefusalError {
 }
 
 /**
- * The hop to send straight to where fetch landed, without the credentials if the origin changed, as fetch does.
- *
- * fetch shows no hop between, so a credentialed request that lands back on the start's origin has no hop to make again.
+ * fetch does not expose intermediate hops.
+ * Even when a request with credentials lands on its starting origin,
+ * this cannot tell whether it lost the headers on the way.
  */
 function fetchLanding(from: Hop, landed: URL): Hop | null {
   if (landed.origin !== from.url.origin) {
@@ -477,8 +469,8 @@ function partsOf(body: Uint8Array, boundary: string): Part[] {
     const from = Number(range[1]);
     const bodyAt = headEnd + HEAD_END.length;
     const bodyEnd = bodyAt + Number(range[2]) - from + 1;
-    // The test is negated, so NaN stops here too.
-    // A backward range pointing before the part would seek the delimiter at the same place again.
+    // The test is negated, so NaN stops too.
+    // A reversed range must also stop, or the loop would keep finding the same delimiter forever.
     if (!(bodyEnd > bodyAt && bodyEnd <= body.length)) break;
     const bytes = body.subarray(bodyAt, bodyEnd);
     parts.push({ from, bytes });
