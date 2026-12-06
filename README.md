@@ -6,13 +6,14 @@
 MKV tracks and subtitles in pure JavaScript, reading a fraction of the file.
 
 ```text
-Measured on a 2.3 GB file on a local NVMe drive
+Measured on files of 200 MB to 16 GB on a local NVMe drive, out of the page cache
 
-ffprobe -show_streams video.mkv                      1.3 MB read   22 ms
-peekTracks("video.mkv")                              135 KB read   0.9 ms
+median (min–max)                                     read                   time
+ffprobe -show_streams video.mkv                      0.4% (0.003–6%)        24 ms (18–79 ms)
+peekTracks("video.mkv")                              0.03% (0.0008–0.2%)    0.5 ms (0.3–2.2 ms)
 
-ffmpeg -i video.mkv -map 0:s:0 -c:s copy out.ass     2.3 GB read   659 ms
-subtitleFile(firstSubtitle, frames)                  501 KB read   24 ms
+ffmpeg -i video.mkv -map 0:s:0 -c:s copy out.ass     100% (99–100%)         188 ms (93 ms–4.5 s)
+subtitleFile(firstSubtitle, frames)                  0.1% (0.007–9%)        12 ms (2.5–497 ms)
 ```
 
 mkvpeek is timed inside a running Node process, from the open to the first subtitle track written out; the two tools, from spawn to exit.
