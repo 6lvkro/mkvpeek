@@ -1,8 +1,3 @@
-export interface SizedSource {
-  source: Source;
-  fileSize: number;
-}
-
 /** Anything that can read bytes by offset and length can be a source. */
 export interface Source {
   /** @param signal Needed only by a source that must fetch to learn the size. */
@@ -38,6 +33,11 @@ export type Trip = "local" | "mount" | "remote";
 export interface ByteRange {
   at: number;
   length: number;
+}
+
+export interface SizedSource {
+  source: Source;
+  fileSize: number;
 }
 
 export interface WalkFetch {

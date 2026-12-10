@@ -25,8 +25,6 @@ export interface UrlOptions {
   stallMs?: number;
 }
 
-export const namesAuthority = (target: string): boolean => /^[a-z][a-z0-9+.-]*:\/\//i.test(target);
-
 /**
  * A target that is not an http(s) URL, or a URL that includes credentials, is refused as `invalid-target`.
  *
@@ -250,6 +248,8 @@ export async function urlSource(url: string, options: UrlOptions = {}): Promise<
 
   return { size, read, readRanges, trip: "remote" };
 }
+
+export const namesAuthority = (target: string): boolean => /^[a-z][a-z0-9+.-]*:\/\//i.test(target);
 
 export function isHttpUrl(target: string): boolean {
   const parsed = URL.parse(target);
