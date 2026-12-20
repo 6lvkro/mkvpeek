@@ -95,12 +95,7 @@ export type Bytes = ReturnType<Uint8Array["slice"]>;
  * The list may grow, so a branch on the code should handle unknown codes.
  */
 export type RefusalCode =
-  | "not-matroska"
-  | "malformed"
-  | "unreadable"
-  | "source-failed"
-  | "invalid-target"
-  | "cancelled";
+  "not-matroska" | "malformed" | "unreadable" | "source-failed" | "invalid-target" | "cancelled";
 
 export interface Abortable {
   /**
