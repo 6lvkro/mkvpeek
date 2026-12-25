@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/mkvpeek)](https://www.npmjs.com/package/mkvpeek)
 [![demo](https://img.shields.io/badge/demo-try_it_in_your_browser-2ea44f)](https://atelier.6lvk.ro/mkvpeek/demo/)
 
-MKV tracks and subtitles in pure JavaScript, reading a fraction of the file.
+Pure JavaScript Matroska reader: list MKV tracks and extract subtitles from MKV/WebM files in Node.js and the browser, reading a fraction of the file.
 
 ```text
 Measured on files of 200 MB to 16 GB on a local NVMe drive, out of the page cache
