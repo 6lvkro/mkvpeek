@@ -63,9 +63,9 @@ export async function openSegment(
     end: Math.min(stated, fileSize),
     cut: stated > fileSize,
   };
-  const { offsets, chained } = locateTopLevel(head, segment);
+  const { offsets, seekHeads } = locateTopLevel(head, segment);
   const located: Located = { source, segment, head, offsets };
-  if (chained !== null) await placeChained(located, chained, signal);
+  await followSeekHeads(located, seekHeads, signal);
   const noTags = new Map<string, TrackTag[]>();
   const noInfo = defaultInfo();
   const [fetchedTracks, trackTags, info] = await Promise.all([
@@ -110,8 +110,7 @@ type Writable<T> = { -readonly [K in keyof T]: T[K] };
 
 interface Placed {
   offsets: Map<number, number>;
-  /** The first SeekHead that the SeekHeads in the head point to. */
-  chained: number | null;
+  seekHeads: number[];
 }
 
 const DEFAULT_TIMESTAMP_SCALE = 1_000_000;
@@ -122,8 +121,6 @@ const NS_PER_MS = 1_000_000;
 const MAX_TRACK_ENTRIES = 1000;
 
 const MAX_SIMPLE_TAGS = 2 ** 16;
-
-const MAX_SEEKS = 4096;
 
 const TYPE_BY_CODE: ReadonlyMap<number, TrackType> = new Map([
   [1, "video"],
@@ -171,7 +168,7 @@ async function firstClusterTicksIn(
 function locateTopLevel(head: Window, segment: Segment): Placed {
   const offsets = new Map<number, number>();
   let pos = segment.body;
-  const seekHeads: Element[] = [];
+  const seekHeads: number[] = [];
   while (pos < segment.end) {
     const el = readTopLevel(head, pos, segment);
     if (typeof el === "string") break;
@@ -179,16 +176,11 @@ function locateTopLevel(head: Window, segment: Segment): Placed {
     if (!offsets.has(el.id)) {
       offsets.set(el.id, pos);
     }
-    if (el.id === ID.segment.SEEK_HEAD) seekHeads.push(el);
+    if (el.id === ID.segment.SEEK_HEAD) seekHeads.push(pos);
     if (el.id === ID.segment.CLUSTER) break;
     pos = el.next;
   }
-  let chained: number | null = null;
-  for (const seekHead of seekHeads) {
-    const named = placeSeeks(head, seekHead, segment, offsets);
-    chained ??= named[0] ?? null;
-  }
-  return { offsets, chained };
+  return { offsets, seekHeads };
 }
 
 /**
@@ -196,30 +188,31 @@ function locateTopLevel(head: Window, segment: Segment): Placed {
  *
  * @see {@link https://www.rfc-editor.org/info/rfc9559/#name-seekhead-element}
  */
-async function placeChained(
+async function followSeekHeads(
+  located: Located,
+  seekHeads: readonly number[],
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  let chained: number | null = null;
+  for (const at of seekHeads) {
+    const named = await placeSeeks(located, at, signal);
+    chained ??= named;
+  }
+  if (chained !== null) await optional(null, () => placeSeeks(located, chained, signal));
+}
+
+async function placeSeeks(
   located: Located,
   at: number,
   signal: AbortSignal | undefined,
-): Promise<void> {
-  await optional<void>(undefined, async () => {
-    const fetched = await fetchAt(located, ID.segment.SEEK_HEAD, at, signal);
-    if (fetched === null) return;
-    placeSeeks(fetched.window, fetched.element, located.segment, located.offsets);
-  });
-}
-
-function placeSeeks(
-  window: Window,
-  seekHead: Element,
-  segment: Segment,
-  offsets: Map<number, number>,
-): number[] {
-  const seekHeads: number[] = [];
-  let seeks = 0;
-  for (const seek of E.childrenBeforeDamage(window, seekHead.body, seekHead.size)) {
+): Promise<number | null> {
+  const fetched = await fetchAt(located, ID.segment.SEEK_HEAD, at, signal);
+  if (fetched === null) return null;
+  const { window, element } = fetched;
+  const { segment, offsets } = located;
+  let chained: number | null = null;
+  for (const seek of E.childrenBeforeDamage(window, element.body, element.size)) {
     if (seek.id !== ID.seek.ENTRY) continue;
-    seeks += 1;
-    if (seeks > MAX_SEEKS) throw new E.GrammarError();
     let id: number | null = null;
     let position: number | null = null;
     for (const field of E.childrenBeforeDamage(window, seek.body, seek.size)) {
@@ -230,15 +223,15 @@ function placeSeeks(
       }
     }
     if (id === null || position === null) continue;
-    const at = segment.body + position;
-    if (at >= window.fileSize) continue;
+    const named = segment.body + position;
+    if (named >= window.fileSize) continue;
     if (id === ID.segment.SEEK_HEAD) {
-      seekHeads.push(at);
+      chained ??= named;
     } else if (!offsets.has(id)) {
-      offsets.set(id, at);
+      offsets.set(id, named);
     }
   }
-  return seekHeads;
+  return chained;
 }
 
 function parseTracks(window: Window, tracks: Element): TrackEntry[] {
