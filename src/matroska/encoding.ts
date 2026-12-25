@@ -19,6 +19,13 @@ interface ContentCompression {
   settings: Uint8Array | null;
 }
 
+export const FRAMES_SCOPE = 1;
+
+export const CODEC_PRIVATE_SCOPE = 2;
+
+/** The same as the size at which ffmpeg stops growing a frame buffer. */
+export const MAX_INFLATED_BYTES = 10_000_000;
+
 export function encodingsIn(window: Window, list: Element): ContentEncoding[] {
   const encodings: ContentEncoding[] = [];
   for (const el of E.children(window, list.body, list.size)) {
@@ -32,9 +39,10 @@ export function encodingsIn(window: Window, list: Element): ContentEncoding[] {
 
 export function undoFor(
   encodings: readonly ContentEncoding[],
+  scope: number,
   inflate: Inflate,
 ): Undo | null | false {
-  const covering = encodings.filter((encoding) => (encoding.scope & FRAMES_SCOPE) !== 0);
+  const covering = encodings.filter((encoding) => (encoding.scope & scope) !== 0);
   const steps = covering.map((encoding) => stepOf(encoding, inflate));
   const undos = steps.filter((step) => step !== null);
   if (undos.length < steps.length) return false;
@@ -54,11 +62,6 @@ const ZLIB_ALGO = 0;
 const MAX_CONTENT_ENCODINGS = 16;
 
 const HEADER_STRIPPING_ALGO = 3;
-
-const FRAMES_SCOPE = 1;
-
-/** The same as the size at which ffmpeg stops growing a frame buffer. */
-const MAX_INFLATED_BYTES = 10_000_000;
 
 const MAX_AMPLIFICATION = 64;
 

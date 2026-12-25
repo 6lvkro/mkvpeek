@@ -11,7 +11,10 @@ export interface Track {
   /** The TrackUID in hexadecimal. */
   readonly uid: string | null;
   readonly codecId: string;
-  /** As the track stores it. */
+  /**
+   * Decompressed if the track stores it compressed.
+   * It is null if the track states none, or if this reader cannot decompress it.
+   */
   readonly codecPrivate: Uint8Array | null;
   /**
    * Exactly as the container states it, or the spec default `eng` if it states none.

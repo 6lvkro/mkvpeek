@@ -23,7 +23,15 @@ import {
   readTopLevel,
   type Segment,
 } from "./chain.ts";
-import { type ContentEncoding, encodingsIn, type Undo, undoFor } from "./encoding.ts";
+import {
+  CODEC_PRIVATE_SCOPE,
+  type ContentEncoding,
+  encodingsIn,
+  FRAMES_SCOPE,
+  MAX_INFLATED_BYTES,
+  type Undo,
+  undoFor,
+} from "./encoding.ts";
 import { ID } from "./ids.ts";
 
 export interface OpenedSegment extends Located {
@@ -76,6 +84,7 @@ export async function openSegment(
   if (fetchedTracks === null) throw new RefusalError("malformed");
 
   const parsed = parseTracks(fetchedTracks.window, fetchedTracks.element);
+  await undoCodecPrivates(parsed, inflate);
   // Each track with the same UID gets its own tag list,
   // so the total handed out is held to the same cap.
   const handed = parsed.reduce(
@@ -87,7 +96,7 @@ export async function openSegment(
     const type = TYPE_BY_CODE.get(typeCode) ?? "unknown";
     const tags = stated.uid === null ? [] : (tagsByUid.get(stated.uid) ?? []);
     const track = { type, ...stated, tags };
-    return { track, undo: undoFor(encodings, inflate) };
+    return { track, undo: undoFor(encodings, FRAMES_SCOPE, inflate) };
   };
   const openedTracks = parsed.map(meant);
   return { source, segment, offsets, openedTracks, info, head };
@@ -306,6 +315,21 @@ function parseTracks(window: Window, tracks: Element): TrackEntry[] {
     entries.push(entry);
   }
   return entries;
+}
+
+/**
+ * A cap per track alone would let the total grow with the number of tracks,
+ * so the total is held to the same cap.
+ */
+async function undoCodecPrivates(entries: readonly TrackEntry[], inflate: Inflate): Promise<void> {
+  let undoneBytes = 0;
+  for (const entry of entries) {
+    const undo = undoFor(entry.encodings, CODEC_PRIVATE_SCOPE, inflate);
+    if (entry.codecPrivate === null || undo === null) continue;
+    const refused = undo === false || undoneBytes > MAX_INFLATED_BYTES;
+    entry.codecPrivate = refused ? null : await undo(entry.codecPrivate).catch(() => null);
+    undoneBytes += entry.codecPrivate?.length ?? 0;
+  }
 }
 
 function flagOf(window: Window, field: Element): boolean {
