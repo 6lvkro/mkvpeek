@@ -24,7 +24,7 @@ import type { Abortable } from "./vocabulary.ts";
  *
  * @example
  * // An uploaded File, without loading it into memory
- * const { tracks } = await peekTracks(blobSource(file));
+ * const { tracks } = await peekTracks(file);
  */
 export function peekTracks(target: Target, options?: Abortable): Promise<Listing> {
   return peekWith(PLATFORM, target, options);

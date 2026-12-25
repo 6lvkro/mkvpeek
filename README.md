@@ -45,7 +45,7 @@ In the browser, `mkvpeek/browser` is the same reader minus file paths.
 ```ts
 import { peekTracks } from "mkvpeek";
 
-// A file path (Node only), a URL whose server allows Range requests, or bytes
+// A file path (Node only), a URL whose server allows Range requests, a File, or bytes
 const { tracks, info } = await peekTracks("video.mkv");
 ```
 

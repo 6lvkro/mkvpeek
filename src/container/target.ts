@@ -1,10 +1,11 @@
+import { blobSource } from "../io/blob.ts";
 import { urlSource } from "../io/http.ts";
 import { memorySource } from "../io/memory.ts";
 import { available, type Source, TRIPS, type Trip } from "../io/source.ts";
 import { RefusalError } from "../vocabulary.ts";
 
-/** A string is a path (Node) or a URL. */
-export type Target = Source | ArrayBufferView | ArrayBuffer | string;
+/** A string is a path (Node) or a URL. A `Blob` is read with {@linkcode blobSource}'s defaults. */
+export type Target = Source | Blob | ArrayBufferView | ArrayBuffer | string;
 
 export type Opener = (target: string) => Promise<OpenedSource>;
 
@@ -93,6 +94,7 @@ function heldSource(target: Exclude<Target, string>): Source {
       throw new RefusalError("invalid-target");
     }
   }
+  if (target instanceof Blob) return blobSource(target);
   const readsAndSizes =
     target !== null &&
     target !== undefined &&
