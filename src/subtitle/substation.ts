@@ -11,8 +11,8 @@ interface Script {
 type Dialect = keyof typeof DIALECTS;
 
 const DIALECTS = {
-  ass: { prefix: "" },
-  ssa: { prefix: "Marked=" },
+  ass: { column: "Layer", prefix: "" },
+  ssa: { column: "Marked", prefix: "Marked=" },
 } as const;
 
 export function substationScript(track: Track): Script | null {
@@ -23,7 +23,7 @@ export function substationScript(track: Track): Script | null {
 }
 
 export function startSubstation({ bytes: script, format }: Script, out: Spool): Assembler {
-  const { prefix } = DIALECTS[format];
+  const { column, prefix } = DIALECTS[format];
   const eventsAt = indexOfAscii(script, "\n[Events]");
   const formatAt = eventsAt < 0 ? -1 : indexOfAscii(script, "Format:", eventsAt);
   const formatEnd = formatAt < 0 ? -1 : script.indexOf(LF, formatAt);
@@ -32,6 +32,7 @@ export function startSubstation({ bytes: script, format }: Script, out: Spool): 
   const trailer = lines(script.subarray(headEnd));
   const opening = `Dialogue: ${prefix}`;
   out.put(head);
+  if (eventsAt < 0) out.write(`[Events]\nFormat: ${column}, ${EVENT_COLUMNS}\n`);
   const order = new ReadOrder();
   const add = (frame: Frame) => {
     const dialogue = dialogueOf(frame, prefix);
@@ -92,6 +93,8 @@ class ReadOrder {
     return rest;
   }
 }
+
+const EVENT_COLUMNS = "Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text";
 
 const CS_PER_SECOND = 100;
 
