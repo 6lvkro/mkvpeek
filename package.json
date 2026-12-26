@@ -55,7 +55,10 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "build": "node build.ts",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "pnpm run clean && pnpm run --silent build:js && pnpm run --silent build:types",
+    "build:js": "tsc -p tsconfig.build.json --removeComments --declaration false",
+    "build:types": "tsc -p tsconfig.build.json --emitDeclarationOnly",
     "lint": "biome check --error-on-warnings . && tsc -p tsconfig.json",
     "format": "biome check --write .",
     "check:package": "publint --strict && attw --pack . --profile esm-only",
